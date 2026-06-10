@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Bloqueos y Desbloqueos de Asientos · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Bloqueos y Desbloqueos de Asientos</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Gestión de bloqueos de asientos en el sistema administrador (boletera TicketStar):
+        creación de bloqueos por sección, desbloqueo de reservas temporales, historial de bloqueos,
+        reporte con desbloqueo manual, y catálogo de tipos de bloqueo.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al administrador <strong>reservar asientos</strong> de un evento para uso interno (cortesías, prensa,
+        paquetes, uso operativo) mediante <strong>bloqueos de sección</strong>, y posteriormente <strong>desbloquearlos</strong>
+        cuando ya no se requieran. El módulo cubre tres pantallas operativas:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>DesbloqueoTeporales</strong> — lista asientos con reserva temporal activa y los libera uno por uno.</li>
+        <li><strong>historial_bloqueos</strong> — consulta el historial completo de bloqueos (fecha, usuario, comentario) para una sección/zona/evento.</li>
+        <li><strong>ReporteBloqueos</strong> — vista de bloqueos activos con capacidad de desbloquear en lote, reasignar como venta o consultar disponibilidad combinada (vendidos + bloqueados).</li>
+      </ol>
+      <p class="mt-4 text-slate-700">
+        La lógica de negocio se concentra en <code class="bg-slate-200 px-1 rounded">cat_tipo_bloqueoBO</code> (bloqueos de sección y catálogo) y en
+        <code class="bg-slate-200 px-1 rounded">Mae_ventasBO</code> (temporales y desbloqueo masivo). El acceso a datos es exclusivamente vía stored
+        procedures en MySQL llamados desde las clases DAL correspondientes.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/DesbloqueoTeporales/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla de desbloqueo de reservas temporales. Filtros: evento, zona, sección.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/DesbloqueoTeporales/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code>, WebMethods: <code>Bloqueos_select</code>, <code>mae_eventos_select</code>, <code>zonas_select</code>, <code>secciones_select</code>, <code>ctl_detalle_ventas_temp_guardar</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/historial_bloqueos/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla de historial de bloqueos por sección.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/historial_bloqueos/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code>, WebMethods: <code>Bloqueos_select</code>, <code>mae_eventos_select</code>, <code>zonas_select</code>, <code>secciones_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ReporteBloqueos/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Reporte de bloqueos activos con desbloqueo, venta directa y consulta de disponibilidad.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ReporteBloqueos/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code>, 13 WebMethods para consultas y operaciones sobre bloqueos activos.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_tipo_bloqueoEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de bloqueo de sección y tipo de bloqueo.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/custom/cat_tipo_bloqueoEntityInterface.cs</td>
+              <td class="px-4 py-2">Entity (interfaz)</td>
+              <td class="px-4 py-2 font-sans">Envelope de respuesta JSON: <code>datos</code>, <code>error</code>, <code>numeroError</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_tipo_bloqueoBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de bloqueos de sección: select, guardar, actualizar, historial.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_tipo_bloqueoDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL para bloqueos: <code>CALL ctl_bloqueos_seccion_*</code>, <code>CALL cat_tipo_bloqueo_select</code>, <code>CALL hist_bloqueos_seccion_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Mae_ventasBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de temporales y desbloqueo masivo: <code>ctl_detalle_ventas_temp_selectBO</code>, <code>ctl_detalle_ventas_temp_guardarBO</code>, <code>ctl_Desbloquear_Boeltos_SaveBO</code>, <code>mae_Bloqueados_selectBO</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/Mae_ventasDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL para temporales y desbloqueo: <code>CALL ctl_detalle_ventas_temp_select</code>, <code>CALL ctl_detalle_ventas_temp_guardar</code>, <code>CALL ctl_bloqueos_seccion_update</code>, <code>CALL mae_ventas_Bloqueados_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/ctl_secciones_zonasBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Consulta de secciones con bloqueos: <code>ctl_eventos_zonas_secciones_bloqueados_selectBO</code>, <code>zonas_bloqueos_consultarBO</code>, <code>zonas__bloqueos_terminadas_consultarBO</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/ctl_secciones_zonasDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL: <code>CALL ctl_eventos_zonas_secciones_bloqueados_select</code>, <code>CALL zonas_bloqueos_consultar</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/mae_eventosBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Consulta de eventos con bloqueos habilitados: <code>Eventos_promotor_Bloqueos_selectBO</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/mae_eventosDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans"><code>CALL Eventos_promotor_Bloqueos_select(id_usuario)</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Punto de entrada público: region <code>#region Bloqueos</code> y métodos relacionados en ventas_temp, desbloqueo.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 DesbloqueoTeporales — consultar y liberar asientos temporales</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | GET DesbloqueoTeporales/vista.aspx
+  v
+[UI] Page_Load
+  | Session["datosUsuario"] != null?  No -> redirect login
+  | IsPostBack=false -> nada (selects vacios en JS)
+  |
+  | JS: carga eventos -> PageMethod mae_eventos_select
+  v
+[UI WebMethod] mae_eventos_select(id_promotor)
+  | lee id_usuario de Session["datosUsuario"][0]
+  v
+[BO] Facade.Eventos_promotor_select(id_usuario)
+  v
+[BO] mae_eventosBO.Eventos_promotor_selectBO
+  v
+[DAL] mae_eventosDAL.Eventos_promotor_selectDAL
+  | CALL Eventos_promotor_select(id_usuario)
+  v
+[BD MySQL] -> List&lt;mae_eventosEntity&gt; (id_evento, nom_evento, id_recinto)
+  |
+  | Usuario elige evento -> JS llama PageMethod zonas_select
+  v
+[UI WebMethod] zonas_select(evento_id, id_recinto)
+  v
+[BO] Facade.zonas_taquilla_evento_select(id_recinto, evento_id)
+  v
+[DAL] -> CALL zonas_taquilla_evento_select(id_recinto, id_evento)
+  v
+[BD MySQL] -> List&lt;ctl_zonas_recintosEntity&gt;
+  |
+  | Usuario elige zona -> JS llama PageMethod secciones_select
+  v
+[UI WebMethod] secciones_select(evento_id, id_recinto, id_zona)
+  v
+[BO] Facade.secciones_select(id_recinto, evento_id, id_zona)
+  v
+[DAL] -> CALL ctl_secciones_zona_evento_select(...)
+  v
+[BD MySQL] -> List&lt;ctl_secciones_zonasEntity&gt;
+  |
+  | Usuario elige seccion -> JS llama PageMethod Bloqueos_select
+  v
+[UI WebMethod] Bloqueos_select(id_zona, id_seccion, id_evento)
+  | lee id_perfil del usuario; si perfil==1 -> Id_usuarioRegistro=0 (todos)
+  v
+[BO] Facade.ctl_detalle_ventas_temp_select(id_evento, id_zona, id_seccion)
+  v
+[BO] Mae_ventasBO.ctl_detalle_ventas_temp_selectBO
+  v
+[DAL] Mae_ventasDAL.ctl_detalle_ventas_temp_selectDAL
+  | CALL ctl_detalle_ventas_temp_select(id_evento, id_zona, id_seccion)
+  v
+[BD MySQL] -> List&lt;ctl_detalle_ventasEntity&gt;
+  |
+  | Usuario selecciona un asiento y confirma desbloqueo
+  | JS llama PageMethod ctl_detalle_ventas_temp_guardar
+  v
+[UI WebMethod] ctl_detalle_ventas_temp_guardar(id_venta)
+  v
+[BO] Facade.ctl_detalle_ventas_temp_guardar(id_venta)
+  v
+[BO] Mae_ventasBO.ctl_detalle_ventas_temp_guardarBO
+  v
+[DAL] Mae_ventasDAL.ctl_detalle_ventas_temp_guardarDAL
+  | CALL ctl_detalle_ventas_temp_guardar(id_venta)
+  v
+[BD MySQL] -> libera reserva temporal; retorna id_venta liberado</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 historial_bloqueos — consultar historial de bloqueos por sección</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | GET historial_bloqueos/vista.aspx
+  v
+[UI] Page_Load -> verifica sesion (igual al patron 3.1)
+  |
+  | JS carga eventos -> mae_eventos_select (igual a 3.1)
+  | JS carga zonas   -> zonas_select (igual a 3.1)
+  | JS carga secciones -> secciones_select (igual a 3.1)
+  |
+  | Usuario elige zona+seccion+evento -> JS llama PageMethod Bloqueos_select
+  v
+[UI WebMethod] Bloqueos_select(id_zona, id_seccion, id_evento)
+  | lee id_perfil; si perfil==1 -> Id_usuarioRegistro=0 (sin filtro de usuario)
+  v
+[BO] Facade.hist_bloqueos_seccion_select(id_zona, id_seccion, id_evento)
+  v
+[BO] cat_tipo_bloqueoBO.hist_bloqueos_seccion_selectBO
+  v
+[DAL] cat_tipo_bloqueoDAL.hist_bloqueos_seccion_selectDAL
+  | CALL hist_bloqueos_seccion_select(id_zona, id_seccion, id_evento)
+  v
+[BD MySQL] -> List&lt;cat_tipo_bloqueoEntity&gt; con campos historicos:
+             fec_RegistroBloqueo, nom_usuarioRegistro,
+             fec_modifico, nom_usuarioModifico,
+             nomZonas, nom_evento, des_comentarios</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 ReporteBloqueos — reporte con desbloqueo en lote</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | GET ReporteBloqueos/vista.aspx
+  v
+[UI] Page_Load -> verifica sesion
+  |
+  | JS carga eventos con bloqueos -> mae_eventos_select
+  v
+[UI WebMethod] mae_eventos_select(id_promotor)
+  v
+[BO] Facade.Eventos_promotor_Bloqueos_select(id_usuario)
+  v
+[BO] mae_eventosBO.Eventos_promotor_Bloqueos_selectBO
+  v
+[DAL] mae_eventosDAL.Eventos_promotor_Bloqueos_selectDAL
+  | CALL Eventos_promotor_Bloqueos_select(id_usuario)
+  v
+[BD MySQL] -> eventos con bloqueos activos
+  |
+  | Usuario filtra zonas, secciones, agrupacion y llama Bloqueos_select
+  v
+[UI WebMethod] Bloqueos_select(id_zona, id_seccion, id_evento, id_bloqueo_agrupado)
+  | si perfil==1 o perfil==2 -> Id_usuarioRegistro=0 (todos los usuarios)
+  v
+[BO] Facade.mae_Bloqueados_select(id_zona, id_seccion, id_evento, id_usuario, id_bloqueo_agrupado)
+  v
+[BO] Mae_ventasBO.mae_Bloqueados_selectBO
+  | llama DAL, valida DataSet con Utilerias_DataSetValido
+  | proyecta filas -> List&lt;cat_tipo_bloqueoEntity&gt; via LINQ
+  v
+[DAL] Mae_ventasDAL.mae_Bloqueados_selectDAL
+  | CALL mae_ventas_Bloqueados_select(id_zona, id_seccion, id_evento, id_usuario, id_bloqueo_agrupado)
+  v
+[BD MySQL] -> asientos bloqueados activos con precio, comentario, color
+  |
+  | Usuario selecciona asientos y confirma desbloqueo
+  v
+[UI WebMethod] DesbloquearBoeltos(List&lt;ctl_detalle_ventasEntity&gt; arrayGuardar)
+  | lee id_usuario de sesion
+  v
+[BO] Facade.ctl_Desbloquear_Boeltos_Save(arrayGuardar, Id_usuarioRegistro)
+  v
+[BO] Mae_ventasBO.ctl_Desbloquear_Boeltos_SaveBO
+  v
+[DAL] Mae_ventasDAL.ctl_Desbloquear_Boeltos_SaveDAL
+  | abre conexion, inicia MySqlTransaction
+  | foreach entidad en arrayGuardar:
+  |   CALL ctl_bloqueos_seccion_update(id_bloqueo_seccion, Id_usuarioRegistro)
+  | myTrans.Commit(); retorna 1
+  | en error: myTrans.Rollback(); retorna 0
+  v
+[BD MySQL] -> marca bloqueos como inactivos</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL reciben <code>ref string _error, ref int _numeroError</code>.
+        La fachada <code>Facade</code> es la única superficie <code>public</code> de negocio; los BO son <code>internal</code>.
+      </p>
+
+      <!-- 4.1 DesbloqueoTeporales -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — DesbloqueoTeporales (<code>vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Principal/DesbloqueoTeporales/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Obtiene <code>Session["datosUsuario"]</code>; si es <code>null</code> redirige a login.</li>
+            <li>Si no es <code>PostBack</code>: no inicializa controles (la carga se hace vía JavaScript/PageMethods).</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> garantiza que solo usuarios autenticados accedan a la pantalla.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Bloqueos_select(int id_zona, int id_seccion, int id_evento) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_detalle_ventasEntityInterface</code> (campos: <code>datos: List&lt;ctl_detalle_ventasEntity&gt;</code>, <code>error</code>, <code>numeroError</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>id_perfil</code> e <code>id_usuario</code> de <code>Session["datosUsuario"][0]</code>.</li>
+            <li>Si <code>id_perfil == 1</code> (administrador) asigna <code>Id_usuarioRegistro = 0</code> para ver todos los temporales sin filtro de usuario.</li>
+            <li>Llama <code>Facade.ctl_detalle_ventas_temp_select(id_evento, id_zona, id_seccion)</code>.</li>
+            <li>Empaqueta resultado en <code>ctl_detalle_ventasEntityInterface</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> lectura, sin efectos secundarios.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select(int id_promotor) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista de eventos del promotor/usuario activo.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> si sesión activa, llama <code>Facade.Eventos_promotor_select(usuario[0].id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">zonas_select(int evento_id, int id_recinto) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_zonas_recintosEntityInterface</code> — zonas de taquilla del recinto para el evento.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.zonas_taquilla_evento_select(id_recinto, evento_id)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">secciones_select(int evento_id, int id_recinto, int id_zona) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_secciones_zonasEntityInterface</code> — secciones de la zona para el evento.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.secciones_select(id_recinto, evento_id, id_zona)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_detalle_ventas_temp_guardar(int id_venta) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>id_venta</code> — identificador de la reserva temporal a liberar.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> (resultado de la operación: <code>id_venta</code> liberado o <code>0</code> en error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> crea <code>Facade</code> y llama <code>Facade.ctl_detalle_ventas_temp_guardar(id_venta)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> libera un asiento con reserva temporal; el asiento queda disponible para venta.</p>
+        </article>
+      </div>
+
+      <!-- 4.2 historial_bloqueos -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa UI — historial_bloqueos (<code>vista.aspx.cs</code>)</h3>
+      <p class="mt-2 text-sm text-slate-600">Idéntica en estructura a DesbloqueoTeporales. Los WebMethods <code>mae_eventos_select</code>, <code>zonas_select</code> y <code>secciones_select</code> tienen la misma lógica. El único WebMethod diferente es:</p>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Bloqueos_select(int id_zona, int id_seccion, int id_evento) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_tipo_bloqueoEntityInterface</code> con histórico de bloqueos.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee perfil y usuario de sesión; si perfil==1 filtra sin usuario.</li>
+            <li>Llama <code>Facade.hist_bloqueos_seccion_select(id_zona, id_seccion, id_evento)</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> lectura. Devuelve campos de auditoría: fecha de bloqueo, usuario que bloqueó, fecha de modificación, usuario que modificó, comentario.</p>
+        </article>
+      </div>
+
+      <!-- 4.3 ReporteBloqueos -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa UI — ReporteBloqueos (<code>vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select(int id_promotor) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm">Llama <code>Facade.Eventos_promotor_Bloqueos_select(id_usuario)</code> (SP diferente al de DesbloqueoTeporales; filtra eventos con bloqueos activos).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Bloqueos_select(int id_zona, int id_seccion, int id_evento, int id_bloqueo_agrupado) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros adicionales:</strong> <code>id_bloqueo_agrupado</code> — para filtrar por agrupación de bloqueo.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> si <code>id_perfil == 1</code> o <code>id_perfil == 2</code> (admin o promotor) asigna <code>Id_usuarioRegistro = 0</code>. Llama <code>Facade.mae_Bloqueados_select(id_zona, id_seccion, id_evento, Id_usuarioRegistro, id_bloqueo_agrupado)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">DesbloquearBoeltos(List&lt;ctl_detalle_ventasEntity&gt; arrayGuardar) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> lista de entidades de detalle con <code>id_bloqueo_seccion</code> poblado.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>1</code> (éxito) o <code>0</code> (error con rollback).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>id_usuario</code> de sesión; llama <code>Facade.ctl_Desbloquear_Boeltos_Save(arrayGuardar, Id_usuarioRegistro)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> marca en lote los bloqueos como inactivos (desbloqueo permanente).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">secciones_select(int p_id_evento, int p_id_zona) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm">Llama <code>Facade.ctl_eventos_zonas_secciones_bloqueados_select(p_id_evento, p_id_zona)</code> — SP especializado que lista solo secciones que tienen bloqueos activos.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">zonas_select(int evento_id) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm">Llama <code>Facade.ctl_eventos_zonas_select(evento_id)</code> — zonas del evento (sin filtro de recinto).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Agrupacion_select(int evento_id) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm">Llama <code>Facade.ctl_eventos_Agrupacion_select(evento_id)</code> — agrupaciones del evento para filtrado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">save(Mae_ventasEntity ventas, List&lt;ctl_detalle_ventasEntity&gt; detalle) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm">Convierte un bloqueo en venta efectiva. Llama <code>Facade.Mae_ventas_Save(ventas, detalle, Id_usuarioRegistro)</code>.</p>
+        </article>
+
+        <div>
+          <p class="text-sm font-semibold text-slate-700 mb-2">Otros WebMethods de ReporteBloqueos (resumen)</p>
+          <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr>
+                  <th class="px-4 py-2 font-semibold">WebMethod</th>
+                  <th class="px-4 py-2 font-semibold">Facade</th>
+                  <th class="px-4 py-2 font-semibold">Propósito</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                <tr><td class="px-4 py-2 font-mono">promociones_Select(idEvento, idZona, idSeccion)</td><td class="px-4 py-2 font-mono">ctl_promociones_evento_taquilla</td><td class="px-4 py-2">Promociones disponibles para la sección.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">descuentos_Select(idEvento, idZona, idSeccion)</td><td class="px-4 py-2 font-mono">ctl_descuentos_evento_taquilla</td><td class="px-4 py-2">Descuentos aplicables.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">recintos_select(id_recinto)</td><td class="px-4 py-2 font-mono">cat_recintos_select</td><td class="px-4 py-2">Datos del recinto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">zonas_terminadas(idEvento, idZona, idSeccion)</td><td class="px-4 py-2 font-mono">zonas_terminadas (id_tipoEvento=1 fijo)</td><td class="px-4 py-2">Secciones agotadas.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">secciones_zonas_evento(idRecinto, idEvento)</td><td class="px-4 py-2 font-mono">secciones_zonas_evento_select</td><td class="px-4 py-2">Todas las secciones del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_select(id_venta)</td><td class="px-4 py-2 font-mono">ctl_detalle_ventas_select(id_venta, 1)</td><td class="px-4 py-2">Detalle de boletos de una venta.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">ctl_evento_plantillas_select(id_evento, id_plantilla)</td><td class="px-4 py-2 font-mono">ctl_evento_plantillas_select</td><td class="px-4 py-2">Plantillas de boleto del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">enviar_Boleto(to, subject, numVenta, ...)</td><td class="px-4 py-2 font-mono">enviar_Boleto</td><td class="px-4 py-2">Reenvío de boleto por correo.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4.4 BO cat_tipo_bloqueoBO -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa BO — <code>cat_tipo_bloqueoBO</code> (<code>componentes/mobileBO/cat_tipo_bloqueoBO.cs</code>)</h3>
+      <p class="mt-2 text-sm text-slate-600">Constructor <code>internal cat_tipo_bloqueoBO()</code>. Todos los métodos son <code>internal</code>.</p>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_tipo_bloqueos_selectBO(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con el catálogo de tipos de bloqueo.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directamente a <code>cat_tipo_bloqueoDAL.cat_tipo_bloqueo_selectDAL</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_tipo_bloqueo_guardarBO(cat_tipo_bloqueoEntity bloqueo, int id_tipoEvento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> entidad con datos del bloqueo; <code>id_tipoEvento</code> discrimina entre evento normal (1 o 4) y paquete (otros valores).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con <code>Id_bloqueo_seccion</code> asignado por el SP.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>cat_tipo_bloqueoDAL.cat_tipo_bloqueo_guardarDAL</code> que selecciona entre <code>ctl_bloqueos_seccion_guardar</code> y <code>ctl_bloqueos_seccion_guardar_paquetes</code> según <code>id_tipoEvento</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">guardar_Asientos_bloqueadosBO(int id_evento, string des_idEvento, int id_recinto, string desComentario, int id_tipoEvento, List&lt;Mae_ventasEntity&gt; arrayVenta, int id_usuarioRegistro, int tipo_bloqueo, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> datos del evento/recinto, comentario, lista de asientos a bloquear, usuario que registra, tipo de bloqueo.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> (1 = éxito, 0 = error con rollback).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>guardar_Asientos_bloqueadosDAL</code> que procesa cada asiento del array en una transacción atómica.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">bloqueo_guardar_paquetesBO(cat_tipo_bloqueoEntity bloqueo, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con <code>Id_bloqueo_seccion</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>bloqueo_guardar_paquetesDAL</code> que llama <code>ctl_bloqueos_seccion_guardar_paquetes</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_bloqueos_seccion_selectBO(int idZona, int idRecinto, int idSeccion, int idEvento, int id_tipoEvento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con bloqueos activos de la sección.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> según <code>id_tipoEvento</code> (1 o 4 = normal; otro = paquete) elige entre <code>ctl_bloqueos_seccion_select</code> y <code>ctl_bloqueos_seccion_paquete_select_v2</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_bloqueos_seccion_paquete_selectBO(int idZona, int idRecinto, int idSeccion, int idEvento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> bloqueos de sección para paquetes vía <code>ctl_bloqueos_seccion_paquete_select</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">hist_bloqueos_seccion_selectBO(int idZona, int idSeccion, int idEvento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con campos de auditoría (fechas, usuarios, comentario).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>hist_bloqueos_seccion_selectDAL</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_tipo_bloqueo_actualziarBO(cat_tipo_bloqueoEntity bloqueo, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con <code>Id_bloqueo_seccion</code> del registro actualizado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>cat_tipo_bloqueo_actualziarDAL</code> que llama <code>ctl_bloqueos_seccion_actualizar</code>.</p>
+        </article>
+      </div>
+
+      <!-- 4.5 Mae_ventasBO -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa BO — <code>Mae_ventasBO</code> (métodos de bloqueos) (<code>componentes/mobileBO/Mae_ventasBO.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_Desbloquear_Boeltos_SaveBO(List&lt;ctl_detalle_ventasEntity&gt; arrayGuardar, int Id_usuarioRegistro, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> (1 éxito, 0 error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directamente a <code>Mae_ventasDAL.ctl_Desbloquear_Boeltos_SaveDAL</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_Bloqueados_selectBO(int id_zona, int id_seccion, int id_evento, int id_usuario, int id_bloqueo_agrupado, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_tipo_bloqueoEntity&gt;</code> con asientos bloqueados activos.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>mae_Bloqueados_selectDAL</code> (retorna <code>DataSet</code>).</li>
+            <li>Valida con <code>Utilerias_DataSetValido(_ds)</code>.</li>
+            <li>Proyecta filas con LINQ: <code>Id_bloqueo_seccion</code>, <code>Id_zona</code>, <code>Id_recinto</code>, <code>id_evento</code>, <code>nom_evento</code>, <code>des_tipo_bloqueo</code>, <code>Id_seccion</code>, <code>secciones</code> (<code>nom_seccion</code>), <code>codSecciones</code>, <code>des_color</code>, <code>des_comentarios</code>, <code>fec_RegistroBloqueo</code>, <code>precio_bol</code>.</li>
+            <li>En error de mapeo: <code>_error = _ex.Message; _numeroError = 3</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_detalle_ventas_temp_selectBO(int id_evento, int id_zona, int id_seccion, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_detalle_ventasEntity&gt;</code> con reservas temporales activas.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>ctl_detalle_ventas_temp_selectDAL</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_detalle_ventas_temp_guardarBO(int id_venta, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> (id_venta liberado o 0).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>ctl_detalle_ventas_temp_guardarDAL</code>.</p>
+        </article>
+      </div>
+
+      <!-- 4.6 ctl_secciones_zonasBO -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.6 Capa BO — <code>ctl_secciones_zonasBO</code> (métodos de bloqueos) (<code>componentes/mobileBO/ctl_secciones_zonasBO.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_eventos_zonas_secciones_bloqueados_selectBO(int p_id_evento, int p_id_zona, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_secciones_zonasEntity&gt;</code> — secciones que tienen bloqueos para el evento y zona dados.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>ctl_secciones_zonasDAL.ctl_eventos_zonas_secciones_bloqueados_selecDAL</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">zonas_bloqueos_consultarBO(int idEvento, int idZona, int idSeccion, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_secciones_zonasEntity&gt;</code> con <code>id_zona</code>, <code>id_seccion</code>, <code>totalbloqueos</code> por sección.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code>zonas_bloqueos_consultarDAL</code> (<code>CALL zonas_bloqueos_consultar</code>).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">zonas__bloqueos_terminadas_consultarBO(int idEvento, int idZona, int idSeccion, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_secciones_zonasEntity&gt;</code> con <code>id_zona</code>, <code>id_seccion</code>, <code>totalvenblo</code> (vendidos + bloqueados).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>zonas_terminadas_consultarDAL</code> (vendidos, <code>id_tipoEvento=1</code>).</li>
+            <li>Llama <code>zonas_bloqueos_consultarDAL</code> (bloqueados).</li>
+            <li>Determina el conjunto de mayor cardinalidad como ciclo externo (<code>op=1</code> si vendidos &gt; bloqueados; <code>op=2</code> en caso contrario).</li>
+            <li>Para cada par (zona, sección) que coincida en ambas listas: <code>totalvenblo = totalvendidos + totalbloqueos</code>.</li>
+            <li>Si la lista de bloqueados está vacía y hay vendidos: retorna la primera sección vendida con <code>totalvenblo = totalvendidos</code>.</li>
+          </ol>
+        </article>
+      </div>
+
+      <!-- 4.7 cat_tipo_bloqueoDAL -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.7 Capa DAL — <code>cat_tipo_bloqueoDAL</code> (<code>componentes/mobileDAL/cat_tipo_bloqueoDAL.cs</code>)</h3>
+      <p class="mt-2 text-sm text-slate-600">Patrón: destructor <code>~cat_tipo_bloqueoDAL()</code> libera <code>MySqlConnection conn</code>. Los métodos usan <code>MySqlDataReader</code> (Patrón A) con apertura/cierre manual de conexión.</p>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método DAL</th>
+              <th class="px-4 py-2 font-semibold">SQL</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Columnas mapeadas</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_tipo_bloqueo_selectDAL</td>
+              <td class="px-4 py-2 font-mono">CALL cat_tipo_bloqueo_select()</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2"><code>id_tipo_bloqueo</code> [0], <code>des_tipo_bloqueo</code> [1], <code>des_color</code> [2]</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_tipo_bloqueo_guardarDAL</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar(...) o CALL ctl_bloqueos_seccion_guardar_paquetes(...) según id_tipoEvento</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2"><code>Id_bloqueo_seccion</code> [0]</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">guardar_Asientos_bloqueadosDAL</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar_v2(...) o CALL ctl_bloqueos_seccion_guardar_paquetes_v2(...) por asiento</td>
+              <td class="px-4 py-2">int (1/0)</td>
+              <td class="px-4 py-2">Transacción; sin retorno de filas</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">bloqueo_guardar_paquetesDAL</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar_paquetes(...)</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2"><code>Id_bloqueo_seccion</code> [0]</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_selectDAL</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_select(...) o CALL ctl_bloqueos_seccion_paquete_select_v2(...)</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2">Id_zona [0], Id_recinto [1], Id_seccion [2], Id_evento [3], id_tipo_bloqueo [4], nomSecciones [5], codSecciones [6], des_color [7], Id_bloqueo_seccion [8], des_tipo_bloqueo [9]</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_paquete_selectDAL</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_paquete_select(...)</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2">Mismo mapeo que arriba</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">hist_bloqueos_seccion_selectDAL</td>
+              <td class="px-4 py-2 font-mono">CALL hist_bloqueos_seccion_select(id_zona, id_seccion, id_evento)</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2">[0-9] igual que ctl_bloqueos_seccion; [10] fec_RegistroBloqueo, [11] nom_usuarioRegistro, [12] fec_modifico, [13] nom_usuarioModifico, [14] nomZonas, [15] nom_evento, [16] des_comentarios</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_tipo_bloqueo_actualziarDAL</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_actualizar(idBloqueos, Id_recinto, Id_evento, zonas, secciones, nomSecciones, codSecciones, id_usuario_modifico)</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;</td>
+              <td class="px-4 py-2"><code>Id_bloqueo_seccion</code> [0]</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <article class="mt-4 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">Detalle: guardar_Asientos_bloqueadosDAL</h4>
+        <ol class="mt-2 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>Abre <code>MySqlConnection</code>, inicia <code>MySqlTransaction</code>.</li>
+          <li>Itera <code>arrayVenta</code>: por cada <code>Mae_ventasEntity</code> construye el CALL correspondiente según <code>id_tipoEvento</code> y ejecuta <code>ExecuteNonQuery</code>.</li>
+          <li><code>Commit</code> al finalizar; <code>Rollback</code> y <code>_numeroError=3</code> en excepción.</li>
+        </ol>
+      </article>
+
+      <!-- 4.8 Mae_ventasDAL -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.8 Capa DAL — <code>Mae_ventasDAL</code> (métodos de bloqueos) (<code>componentes/mobileDAL/Mae_ventasDAL.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_Desbloquear_Boeltos_SaveDAL(List&lt;ctl_detalle_ventasEntity&gt; arrayGuardar, int Id_usuarioRegistro, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_bloqueos_seccion_update(id_bloqueo_seccion, Id_usuarioRegistro)</code> por cada elemento.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> abre conexión, inicia <code>MySqlTransaction</code>; foreach elemento ejecuta <code>ExecuteNonQuery</code>; <code>Commit</code> y retorna 1; en error: <code>Rollback</code>, <code>_error</code>, <code>_numeroError=3</code>, retorna 0.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_Bloqueados_selectDAL(int id_zona, int id_seccion, int id_evento, int id_usuario, int id_bloqueo_agrupado, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL mae_ventas_Bloqueados_select(id_zona, id_seccion, id_evento, id_usuario, id_bloqueo_agrupado)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataAdapter</code> + <code>DataSet</code> (Patrón B); el BO proyecta con LINQ.</p>
+          <p class="mt-1 text-sm">En excepción: <code>throw</code> (propaga al BO).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_detalle_ventas_temp_selectDAL(int id_evento, int id_zona, int id_seccion, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_detalle_ventas_temp_select(id_evento, id_zona, id_seccion)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Columnas:</strong> <code>id_venta</code> [0], <code>nom_usuario</code> [1], <code>nom_seccion</code> [2], <code>cod_svg_seccion</code> [3], <code>precio_venta</code> [4], <code>nom_evento</code> [5], <code>des_FechaRegistro</code> [6], <code>des_zona</code> [7].</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_detalle_ventas_temp_guardarDAL(int id_venta, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_detalle_ventas_temp_guardar(id_venta)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>id_venta</code> del registro liberado (leído vía <code>reader.GetInt32(0)</code>).</p>
+        </article>
+      </div>
+
+      <!-- 4.9 ctl_secciones_zonasDAL -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.9 Capa DAL — <code>ctl_secciones_zonasDAL</code> (métodos de bloqueos) (<code>componentes/mobileDAL/ctl_secciones_zonasDAL.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_eventos_zonas_secciones_bloqueados_selecDAL(int p_id_evento, int p_id_zona, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_eventos_zonas_secciones_bloqueados_select(p_id_evento, p_id_zona)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Columnas:</strong> <code>id_seccion</code> [0], <code>nom_seccion</code> [1].</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">zonas_bloqueos_consultarDAL(int idEvento, int idZona, int idsecc, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL zonas_bloqueos_consultar(idEvento, idZona, idsecc)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Columnas:</strong> <code>id_zona</code> [0], <code>id_seccion</code> [1], <code>totalbloqueos</code> [2].</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code>cat_tipo_bloqueoEntity</code> (campos relevantes)</h3>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Campo</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">id_tipo_bloqueo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Tipo de bloqueo del catálogo</td></tr>
+            <tr><td class="px-4 py-2">des_tipo_bloqueo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Descripción del tipo</td></tr>
+            <tr><td class="px-4 py-2">des_color</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Color de representación visual</td></tr>
+            <tr><td class="px-4 py-2">Id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Evento al que pertenece el bloqueo</td></tr>
+            <tr><td class="px-4 py-2">Id_recinto</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Recinto del bloqueo</td></tr>
+            <tr><td class="px-4 py-2">Id_zona</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Zona bloqueada</td></tr>
+            <tr><td class="px-4 py-2">Id_seccion</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Sección bloqueada</td></tr>
+            <tr><td class="px-4 py-2">Id_bloqueo_seccion</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">PK del registro de bloqueo</td></tr>
+            <tr><td class="px-4 py-2">nomSecciones</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre descriptivo de la sección</td></tr>
+            <tr><td class="px-4 py-2">codSecciones</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Código SVG de la sección</td></tr>
+            <tr><td class="px-4 py-2">zonas</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">IDs de zonas (lista delimitada)</td></tr>
+            <tr><td class="px-4 py-2">secciones</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">IDs de secciones (lista delimitada)</td></tr>
+            <tr><td class="px-4 py-2">des_comentarios</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Comentario del bloqueo</td></tr>
+            <tr><td class="px-4 py-2">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Estado: 1=activo, 0=inactivo</td></tr>
+            <tr><td class="px-4 py-2">Id_usuarioRegistro</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Usuario que creó el bloqueo</td></tr>
+            <tr><td class="px-4 py-2">id_usuario_modifico</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Usuario que lo modificó</td></tr>
+            <tr><td class="px-4 py-2">fec_RegistroBloqueo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Fecha de registro (como string)</td></tr>
+            <tr><td class="px-4 py-2">fec_modifico</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Fecha de modificación</td></tr>
+            <tr><td class="px-4 py-2">nom_usuarioRegistro</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del usuario creador</td></tr>
+            <tr><td class="px-4 py-2">nom_usuarioModifico</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del usuario modificador</td></tr>
+            <tr><td class="px-4 py-2">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del evento</td></tr>
+            <tr><td class="px-4 py-2">precio_bol</td><td class="px-4 py-2">decimal</td><td class="px-4 py-2 font-sans">Precio del boleto bloqueado</td></tr>
+            <tr><td class="px-4 py-2">idBloqueos</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Lista de IDs de bloqueo (actualización masiva)</td></tr>
+            <tr><td class="px-4 py-2">des_idEvento</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">ID de evento como string (para paquetes)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad <code>ctl_detalle_ventasEntity</code> (campo relevante para bloqueos)</h3>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Campo</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">id_bloqueo_seccion</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Referencia al bloqueo de sección a liberar</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Stored Procedures</h3>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">CALL ejemplo</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_tipo_bloqueo_select</td><td class="px-4 py-2 font-mono">CALL cat_tipo_bloqueo_select()</td><td class="px-4 py-2">Catálogo de tipos de bloqueo</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_guardar</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar(id_recinto, id_evento, zonas, secciones, nomSecciones, id_tipo_bloqueo, codSecciones, des_comentarios, id_usuarioRegistro)</td><td class="px-4 py-2">Bloqueo por sección (eventos normales)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_guardar_paquetes</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar_paquetes(id_recinto, des_idEvento, zonas, secciones, nomSecciones, id_tipo_bloqueo, codSecciones, des_comentarios, id_usuarioRegistro)</td><td class="px-4 py-2">Bloqueo por sección (paquetes)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_guardar_v2</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar_v2(id_recinto, id_evento, id_zona, id_seccion, des_zona, tipo_bloqueo, cod_svg_seccion, desComentario, id_usuarioRegistro, id_bloqueo)</td><td class="px-4 py-2">Bloqueo por asiento individual (eventos normales)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_guardar_paquetes_v2</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_guardar_paquetes_v2(id_recinto, des_idEvento, id_zona, id_seccion, des_zona, tipo_bloqueo, cod_svg_seccion, desComentario, id_usuarioRegistro, id_bloqueo)</td><td class="px-4 py-2">Bloqueo por asiento individual (paquetes)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_select</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_select(idZona, idRecinto, idSeccion, idEvento)</td><td class="px-4 py-2">Bloqueos activos de sección (evento normal)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_paquete_select_v2</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_paquete_select_v2(idZona, idRecinto, idSeccion, idEvento)</td><td class="px-4 py-2">Bloqueos activos (paquete)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_paquete_select</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_paquete_select(idZona, idRecinto, idSeccion, idEvento)</td><td class="px-4 py-2">Bloqueos de paquete (versión anterior)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_actualizar</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_actualizar(idBloqueos, Id_recinto, Id_evento, zonas, secciones, nomSecciones, codSecciones, id_usuario_modifico)</td><td class="px-4 py-2">Actualización de bloqueo existente</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_update</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_update(id_bloqueo_seccion, Id_usuarioRegistro)</td><td class="px-4 py-2">Marca un bloqueo como inactivo (desbloqueo)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">hist_bloqueos_seccion_select</td><td class="px-4 py-2 font-mono">CALL hist_bloqueos_seccion_select(id_zona, id_seccion, id_evento)</td><td class="px-4 py-2">Historial de bloqueos con auditoría</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_Bloqueados_select</td><td class="px-4 py-2 font-mono">CALL mae_ventas_Bloqueados_select(id_zona, id_seccion, id_evento, id_usuario, id_bloqueo_agrupado)</td><td class="px-4 py-2">Asientos bloqueados activos con precio</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_temp_select</td><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_temp_select(id_evento, id_zona, id_seccion)</td><td class="px-4 py-2">Reservas temporales activas</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_temp_guardar</td><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_temp_guardar(id_venta)</td><td class="px-4 py-2">Libera una reserva temporal</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_eventos_zonas_secciones_bloqueados_select</td><td class="px-4 py-2 font-mono">CALL ctl_eventos_zonas_secciones_bloqueados_select(p_id_evento, p_id_zona)</td><td class="px-4 py-2">Secciones con bloqueos activos</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas_bloqueos_consultar</td><td class="px-4 py-2 font-mono">CALL zonas_bloqueos_consultar(idEvento, idZona, idsecc)</td><td class="px-4 py-2">Total de asientos bloqueados por sección</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Eventos_promotor_Bloqueos_select</td><td class="px-4 py-2 font-mono">CALL Eventos_promotor_Bloqueos_select(id_usuario)</td><td class="px-4 py-2">Eventos con bloqueos activos del usuario</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Eventos_promotor_select</td><td class="px-4 py-2 font-mono">CALL Eventos_promotor_select(id_usuario)</td><td class="px-4 py-2">Todos los eventos del usuario (usados en DesbloqueoTeporales e historial)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-2">Sesión expirada al llamar un WebMethod</td>
+              <td class="px-4 py-2"><code>HttpContext.Current.Session["datosUsuario"]</code> es <code>null</code>; se produce <code>NullReferenceException</code> al acceder al índice [0]; el WebMethod retorna error en <code>_error</code>/<code>_numeroError</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Usuario con perfil=1 (administrador)</td>
+              <td class="px-4 py-2"><code>Id_usuarioRegistro = 0</code> en DesbloqueoTeporales e historial — el SP recibe 0 y devuelve registros de todos los usuarios, no solo del que está en sesión.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Usuario con perfil=1 o perfil=2 en ReporteBloqueos</td>
+              <td class="px-4 py-2"><code>Id_usuarioRegistro = 0</code> — misma lógica de visibilidad total.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2"><code>id_tipoEvento == 1</code> o <code>id_tipoEvento == 4</code></td>
+              <td class="px-4 py-2">Usa SPs para eventos normales (<code>ctl_bloqueos_seccion_guardar</code>, <code>ctl_bloqueos_seccion_select</code>). Cualquier otro valor usa SPs de paquetes.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Lista de asientos vacía en desbloqueo masivo</td>
+              <td class="px-4 py-2"><code>ctl_Desbloquear_Boeltos_SaveDAL</code> itera una lista vacía; <code>Commit</code> se ejecuta sin cambios; retorna 1.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">DataSet inválido en <code>mae_Bloqueados_selectBO</code></td>
+              <td class="px-4 py-2"><code>Utilerias_DataSetValido</code> retorna <code>false</code>; el método devuelve lista vacía sin tocar <code>_error</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Lista de bloqueados vacía en <code>zonas__bloqueos_terminadas_consultarBO</code></td>
+              <td class="px-4 py-2">Si hay vendidos, se retorna la primera sección vendida con <code>totalvenblo = totalvendidos</code>. Si ambas listas están vacías, retorna lista vacía.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Error en la transacción de <code>guardar_Asientos_bloqueadosDAL</code></td>
+              <td class="px-4 py-2"><code>Rollback</code> automático; <code>regresar = 0</code>; <code>_error</code> y <code>_numeroError = 3</code> quedan poblados para que la UI los reporte.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Filtrado por perfil:</strong> el discriminador <code>id_perfil == 1</code> (o <code>== 2</code>) para mostrar todos los bloqueos está embebido en el code-behind; puede extraerse a un método auxiliar o a la capa BO para centralizarlo.</li>
+        <li><strong>Nuevos tipos de evento:</strong> el <code>id_tipoEvento</code> controla la bifurcación entre SPs de evento normal y paquete. Agregar un nuevo tipo requiere extender la condición en <code>cat_tipo_bloqueo_guardarDAL</code> y <code>guardar_Asientos_bloqueadosDAL</code>.</li>
+        <li><strong>Auditoría de desbloqueos:</strong> <code>ctl_bloqueos_seccion_update</code> recibe <code>Id_usuarioRegistro</code>; el SP puede registrar quién realizó el desbloqueo para trazabilidad completa.</li>
+        <li><strong>Disponibilidad combinada:</strong> <code>zonas__bloqueos_terminadas_consultarBO</code> calcula vendidos+bloqueados en memoria; si se agrega una nueva categoría (ej. reservados en línea) se puede extender el mismo patrón de cruce de listas.</li>
+        <li><strong>Conversión de bloqueo a venta:</strong> <code>ReporteBloqueos/vista.aspx.cs</code> expone el WebMethod <code>save</code> que convierte un bloqueo seleccionado en venta efectiva vía <code>Facade.Mae_ventas_Save</code>; este punto puede ampliarse para aplicar precios dinámicos o descuentos al momento de la conversión.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Bloqueos y Desbloqueos de Asientos — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Usuarios, Perfiles y Promotores · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Usuarios, Perfiles y Promotores</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Administración de usuarios del sistema (ABM y consulta), gestión de perfiles con sus
+        funcionalidades y permisos granulares, y mantenimiento del catálogo de promotores (equipos)
+        en el panel de administración de TicketStar.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">AWS SES · SmtpClient</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400 font-normal">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al administrador del sistema:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Crear, consultar, editar y dar de baja <strong>usuarios</strong> del panel de administración.</li>
+        <li>Al dar de alta un usuario nuevo, enviarle automáticamente una liga de activación por correo.</li>
+        <li>Mantener el catálogo de <strong>perfiles</strong>, asociándoles funcionalidades (ítems de menú) y permisos granulares por funcionalidad.</li>
+        <li>Asignar perfiles y roles a cada usuario, incluyendo la vinculación con promotores (equipos).</li>
+        <li>Administrar el catálogo de <strong>promotores</strong> (entidad <code class="bg-slate-200 px-1 rounded">mae_equipos</code>): nombre, logo, datos fiscales y estado activo/baja.</li>
+        <li>Registrar un histórico de cambios sobre los usuarios.</li>
+      </ol>
+      <p class="mt-4 text-slate-700">
+        El módulo se apoya en las mismas llaves de sesión que el módulo de Autenticación:
+        <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code>,
+        <code class="bg-slate-200 px-1 rounded">Session["funcionalidades"]</code> y
+        <code class="bg-slate-200 px-1 rounded">Session["Funcionalidades_hijos"]</code>.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Proyecto/Principal/Usuarios/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla ABM de usuarios del sistema.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Usuarios/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans">Page_Load, [WebMethod]: consulta, guardar, baja, histórico de usuario.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Perfiles/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla ABM de perfiles, funcionalidades y permisos.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Perfiles/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans">[WebMethod]: perfiles, funcionalidades, permisos, guardar/eliminar perfil, PDF.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Promotores/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla ABM de promotores (equipos).</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Promotores/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans">[WebMethod]: consultar y guardar promotor con imagen.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/mae_usuariosistemaEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO del usuario del sistema.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_perfilesEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de perfiles (campo multiuso: perfil, funcionalidad, permiso, usuario).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_rolesEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de roles.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_roles_usuarioEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de la relación rol-usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_permisosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de permisos por funcionalidad.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/ctl_permisosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de control de permisos (lista general).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_FuncionalidadesEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de funcionalidades (ítems de menú padre).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_Funcionalidades_hijos_Entity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de funcionalidades hijo (submenús).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/mae_equiposEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO del promotor (equipo).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_usuariosistemaBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de negocio del usuario: select, guardar, baja, histórico, envío de correo.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_perfilesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de perfiles: select, guardar, eliminar, funcionalidades y permisos asociados.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_rolesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consulta de roles y roles asignados a un usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_roles_usuarioBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consulta de la relación roles-usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_permisosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consulta de permisos por funcionalidad y por usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_permisosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consulta del catálogo general de permisos.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_FuncionalidadesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consulta del catálogo de funcionalidades (menú padre).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_equiposBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de promotores: consulta y guardado.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/mae_usuariosistemaDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para usuarios (select, guardar, baja, histórico).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_perfilesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para perfiles y sus relaciones.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_rolesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para roles y roles del usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_roles_usuarioDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para la relación roles-usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_permisosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para permisos por funcionalidad y por usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_permisosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para el catálogo general de permisos.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_FuncionalidadesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para el catálogo de funcionalidades.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/mae_equiposDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso MySQL para promotores (consulta y guardado).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2 font-sans">Punto único de negocio público; expone todos los métodos de este módulo.</td></tr>
+            <tr><td class="px-4 py-2">Script/mae_usuariosistema_guardar.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP de alta/edición de usuario.</td></tr>
+            <tr><td class="px-4 py-2">Script/mae_usuariosistema_select.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP de consulta de usuarios.</td></tr>
+            <tr><td class="px-4 py-2">Script/cat_perfiles_select.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP de consulta de perfiles con usuario/evento.</td></tr>
+            <tr><td class="px-4 py-2">Script/cat_perfiles_eventos_select.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP de perfiles filtrado por sistema/usuario/evento.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Alta de usuario (camino feliz)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  POST (WebMethod) guardarUsuario(id=0, ...)
+  ▼
+[UI] Usuarios/vista.aspx.cs :: guardarUsuario [WebMethod]
+  │  Construye mae_usuariosistemaEntity
+  │  Llama Facade.mae_usuariosistema_guardar(entity, roles, perfiles, equipos)
+  ▼
+[Facade] mae_usuariosistema_guardar(...)
+  ▼
+[BO] mae_usuariosistemaBO.mae_usuariosistema_guardarBO(...)
+  │  Llama DAL.mae_usuariosistema_guardarDAL(...)
+  ▼
+[DAL] mae_usuariosistema_guardarDAL
+  │  CALL mae_usuariosistema_guardar(@id_usuario=0, @nom_usuario, @des_user,
+  │       @des_password, @des_correo, @sRoles, @sPerfiles, @sEquipos,
+  │       @opc_cambioPassword)
+  ▼
+[BD MySQL] SP: inserta en mae_usuariosistema, ctl_roles_usuario,
+  │  ctl_perfiles_usuario, ctl_equipos_usuario. Devuelve {v_idUsuario, p_desUser}
+  ▼
+[BO] Mae_usuariosistema_guardarBO
+  │  id_usuario==0 → llama enviarPassword(resultadoList, entidad, subject)
+  ▼
+[BO] enviarPassword
+  │  Compone HTML con liga a IngresaContrasena/vista.aspx?{id}_1
+  │  Envía por SmtpClient (AWS SES, TLS 1.2, puerto 587)
+  ▼
+[UI] Retorna mae_usuariosistemaEntityInterface {datos, error, numeroError}
+  ▼
+Navegador recibe JSON con el ID del usuario creado</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Edición de usuario existente</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  POST guardarUsuario(id&gt;0, ...)
+  ▼
+[UI] → [Facade] → [BO] → [DAL]
+  │  CALL mae_usuariosistema_guardar(@id_usuario&gt;0, ...)
+  ▼
+[BD MySQL] SP: actualiza mae_usuariosistema, borra y reinserta
+  │  ctl_roles_usuario, ctl_perfiles_usuario, ctl_equipos_usuario
+  ▼
+[BO] id_usuario&gt;0 → NO llama enviarPassword
+  ▼
+Navegador recibe JSON de confirmación</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Consulta de usuarios</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  POST usuarioSistema(idUsuario, nomUsuario, idCliente)
+  ▼
+[UI] Usuarios/vista.aspx.cs :: usuarioSistema [WebMethod]
+  │  Facade.mae_usuariosistema_select(id, nom, idCliente)
+  ▼
+[Facade] → [BO] mae_usuariosistema_selectBO(id, nom, idCliente)
+  ▼
+[DAL] mae_usuariosistema_selectDAL
+  │  CALL mae_usuariosistema_select(idUsuario, nomUsuario, idCliente)
+  ▼
+[BD MySQL] SP: filtra usuarios con perfiles concatenados; retorna
+  │  id_usuario, nom_usuario, des_user, des_correo, fec_registro,
+  │  opc_activo, des_estatus, des_perfiles
+  ▼
+[UI] Retorna mae_usuariosistemaEntityInterface al navegador</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Baja de usuario</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador → [UI WebMethod] bajaUsuario(id_usuario)
+  │  Facade.mae_usuariosistema_baja(id_usuario)
+  ▼
+[BO] mae_usuariosistema_bajaBO → [DAL] mae_usuariosistema_bajaDAL
+  │  CALL mae_usuariosistema_baja(id_usuario)
+  ▼
+[BD MySQL] SP realiza la baja lógica del usuario</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Guardar perfil (nuevo o edición)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  POST perfiles_guardar([cat_perfilesEntity])
+  ▼
+[UI] Perfiles/vista.aspx.cs :: perfiles_guardar [WebMethod]
+  │  Lee Session["datosUsuario"] para obtener id_usuario del operador
+  │  Facade.cat_perfiles_guardar(perfiles, id_usuario_registro)
+  ▼
+[Facade] → [BO] cat_perfiles_guardarBO
+  ▼
+[DAL] cat_perfiles_guardarDAL
+  │  CALL cat_perfiles_guardar(id_perfil, nom_perfil, id_usuario_registro,
+  │       des_funcionalidades, des_permisos, des_usuarios)
+  ▼
+[BD MySQL] SP: upsert del perfil; retorna id_perfil resultante
+  ▼
+[UI] Retorna int (id_perfil) al navegador</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.6 Guardar promotor con imagen</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  POST equiposGuardar(nomEquipo, desPath, nomFiscal, dirFiscal,
+  │       imageData_base64, des_imagenPlantillasBD, id_promotor, opc_activo)
+  ▼
+[UI] Promotores/vista.aspx.cs :: equiposGuardar [WebMethod]
+  │  Si imageData != "" → calcula nombre de archivo y ruta relativa
+  │  Facade.set_equipos_guardar(nomEquipo, desPath, nomFiscal, dirFiscal,
+  │       rutaImgPlantilla, id_promotor, opc_activo)
+  ▼
+[Facade] → [BO] set_equipos_guardarBO → [DAL] set_equipos_guardarDAL
+  │  CALL mae_equipos_guardar(nomEquipo, desPath, nomFiscal, dirFiscal,
+  │       des_img, id_promotor, opc_activo)
+  ▼
+[BD MySQL] SP: upsert de mae_equipos; retorna id_equipo
+  ▼
+[UI] Si imageData != "" → escribe archivo en disco (FileStream + BinaryWriter)
+  ▼
+Navegador recibe promotoresEntityInterface con el promotor actualizado</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: métodos de BO/DAL propagan estado por <code>ref string _error, ref int _numeroError</code>.
+        La fachada <code>Facade</code> es la única superficie <code>public</code>; BO/DAL son <code>internal</code>.
+      </p>
+
+      <!-- 4.1 UI Usuarios -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — Usuarios (<code class="text-sm">Proyecto/Principal/Usuarios/vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>protected void Page_Load(object, EventArgs)</code>. <strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code>; si es <code>null</code> redirige a login.</li>
+            <li>Si <code>!IsPostBack</code>: bloque vacío (inicialización en JavaScript).</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> protege la página contra acceso sin sesión.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ObtenerUsuarioLoggeado() <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.mae_usuariosistemaEntity ObtenerUsuarioLoggeado()</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>mae_usuariosistemaEntity</code> (primer elemento de <code>Session["datosUsuario"]</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> si la sesión no es null, extrae y devuelve <code>usuario[0]</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">usuarioSistema(int idUsuario, string nomUsuario, int idCliente) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>idUsuario</code> (0 = todos), <code>nomUsuario</code> (filtro LIKE), <code>idCliente</code> (id de equipo/cliente; 0 = todos).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;mae_usuariosistemaEntity&gt;</code>, <code>error</code>, <code>numeroError</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.mae_usuariosistema_select(idUsuario, nomUsuario, idCliente)</code> y empaqueta resultado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">rolesUsuario_select(int id_usuariosistema, int id_usuario) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;cat_roles_usuarioEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.cat_roles_usuario_select(id_usuariosistema, id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_select(int id_usuariosistema, int id_usuario, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;cat_perfilesEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.cat_perfiles_eventos_select(...)</code>. Incluye la bandera <code>num_checked</code> que indica si el perfil ya está asignado al usuario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">guardarUsuario(int id_usuario, string nomUsuario, string desUser, string desPassword, string desCorreo, string roles, string perfiles, string equipos) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> id 0 = alta; id &gt; 0 = edición. <code>roles</code>, <code>perfiles</code>, <code>equipos</code>: cadenas CSV de IDs.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;mae_usuariosistemaEntity&gt;</code>, <code>error</code>, <code>numeroError</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye <code>mae_usuariosistemaEntity</code> con los parámetros recibidos.</li>
+            <li>Llama <code>Facade.mae_usuariosistema_guardar(entity, roles, perfiles, equipos)</code>.</li>
+            <li>El BO envuelve la llamada al DAL y, si <code>id==0</code>, dispara <code>enviarPassword</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">bajaUsuario(int id_usuario) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> interfaz con <code>error</code>, <code>numeroError</code> (el campo <code>datos</code> se devuelve vacío).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.mae_usuariosistema_baja(id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">equiposUsuarios_select(int id_usuariosistema, int id_usuario) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;mae_equiposEntity&gt;</code> (equipos con bandera <code>num_checked</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.mae_equipos_usuarios_select(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_usuariosistema_historico_guardar(int id_usuario, int id_usuario_modifica, string accion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>id_usuario</code> (afectado), <code>id_usuario_modifica</code> (quién realiza el cambio), <code>accion</code> (descripción).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> (resultado del SP; 1 si exitoso, 0 si falló).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.mae_usuariosistema_historico_guardar(...)</code>.</p>
+        </article>
+      </div>
+
+      <!-- 4.2 UI Perfiles -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa UI — Perfiles (<code class="text-sm">Proyecto/Principal/Perfiles/vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_select() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista de todos los perfiles activos (<code>id_perfil</code>, <code>nom_perfil</code>, <code>opc_activo</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.cat_perfiles_select()</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">funcionalidades_select() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista de funcionalidades padre del catálogo.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.cat_funcionalidades_select()</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_Funcionalidades_hijos_select() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista de funcionalidades hijo (submenús).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.cat_Funcionalidades_hijos_select()</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">permisos_funcionalidades_select(int id_funcionalidad) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista de permisos asociados a una funcionalidad dada.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.permisos_funcionalidades_select(id_funcionalidad)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">usuarioSistema_selectGeneral() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista general de usuarios (<code>id_usuario</code>, <code>nom_usuario</code>, <code>des_user</code>, <code>des_correo</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.usuariosistema_selectGeneral()</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_guardar(List&lt;cat_perfilesEntity&gt; perfiles) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> lista con un elemento; campos relevantes: <code>id_perfil</code>, <code>nom_perfil</code>, <code>des_funcionalidades</code> (CSV de IDs), <code>des_permisos</code> (CSV), <code>des_usuarios</code> (CSV).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> con el <code>id_perfil</code> resultante (0 si error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Extrae <code>id_usuario</code> del operador desde <code>Session["datosUsuario"]</code>.</li>
+            <li>Llama <code>Facade.cat_perfiles_guardar(perfiles, id_usuario_registro)</code>.</li>
+            <li>El DAL ejecuta <code>CALL cat_perfiles_guardar(...)</code> y retorna el id via <code>MySqlDataReader.GetInt32(0)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfil_funcionalidad_select(int id_perfil) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> funcionalidades asignadas a un perfil. Columnas mapeadas: <code>funcionalidad_id</code>, <code>des_Descripcion</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.ctl_perfil_funcionalidad_select(id_perfil)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfil_permiso_select(int id_perfil) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> permisos asignados a un perfil. Columnas: <code>permiso_id</code>, <code>nom_permiso</code>, <code>funcionalidad_id</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.ctl_perfil_permiso_select(id_perfil)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_usuario_select(int id_perfil) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> usuarios asignados a un perfil. Columnas: <code>id_usuario</code>, <code>nom_usuario</code>, <code>des_user</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.ctl_perfiles_usuario_select(id_perfil)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_eliminar(int id_perfil) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> (1 si exitoso, 0 si falló).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Extrae <code>id_usuario</code> del operador desde <code>Session["datosUsuario"]</code>.</li>
+            <li>Llama <code>Facade.cat_perfiles_eliminar(id_perfil, id_usuario)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> (1 si se preparó el reporte, 0 si el DataSet es inválido).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>cat_perfilesDAL</code> directamente y llama <code>cat_perfiles_selectDAL()</code>.</li>
+            <li>Si el DataSet es válido, almacena en sesión: <code>Nombre_archivo</code>, <code>DSImpresion</code>, <code>Ruta</code> (<code>~/Principal/Reportes/ListadoPerfiles.rpt</code>).</li>
+            <li>El cliente usa esos datos de sesión para navegar al visor de reportes.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_usuario_Update(int id_usuariosistema, int id_usuario, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> perfiles con banderas de asignación actualizadas para el usuario y evento dados.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.cat_perfiles_eventos_select(...)</code>. Es un alias funcional de <code>perfiles_select</code> desde la pantalla Usuarios.</p>
+        </article>
+      </div>
+
+      <!-- 4.3 UI Promotores -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa UI — Promotores (<code class="text-sm">Proyecto/Principal/Promotores/vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">GetMae_Equipos(string des_nombre) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>des_nombre</code> para búsqueda por nombre de promotor.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;mae_equiposEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.mae_equipos_select(des_nombre)</code>, que invoca <code>CALL mae_equipos_select_x_nombre(des_nombre)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">equiposGuardar(string nomEquipo, string desPath, string nomFiscal, string dirFiscal, string imageData, string des_imagenPlantillasBD, int id_promotor, int opc_activo) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>imageData</code> es base64 de la imagen del logo; si es cadena vacía se conserva la imagen existente (<code>des_imagenPlantillasBD</code>).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> interfaz con <code>datos:List&lt;mae_equiposEntity&gt;</code> con el promotor actualizado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Si <code>imageData != ""</code>: compone nombre de archivo <code>"Promotor" + nomEquipo + ".jpg"</code> y rutas en el servidor.</li>
+            <li>Llama <code>Facade.set_equipos_guardar(nomEquipo, desPath, nomFiscal, dirFiscal, rutaImgPlantilla, id_promotor, opc_activo)</code>.</li>
+            <li>Si había imagen: escribe los bytes decodificados de base64 en disco usando <code>FileStream</code>/<code>BinaryWriter</code> en dos rutas de servidor configuradas estáticamente.</li>
+          </ol>
+        </article>
+      </div>
+
+      <!-- 4.4 Capa BO -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa BO</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.mae_usuariosistema_guardarBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;mae_usuariosistemaEntity&gt; mae_usuariosistema_guardarBO(Entity.mae_usuariosistemaEntity usuario, string sRoles, string sPerfiles, string sEquipos, ref string _error, ref int _numeroError)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>mae_usuariosistema_guardarDAL(...)</code> → obtiene <code>DataSet</code>.</li>
+            <li>Valida con <code>Utilerias_DataSetValido</code>.</li>
+            <li>Proyecta tabla 0 → lista de entidades con <code>v_idUsuario</code> y <code>p_desUser</code>.</li>
+            <li>Si <code>usuario.id_usuario == 0</code>: llama <code>enviarPassword(resultado, usuario, "Alta de Usuario ticketstar")</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.enviarPassword</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public void enviarPassword(List&lt;mae_usuariosistemaEntity&gt; usuario, Entity.mae_usuariosistemaEntity datoCorreo, string subject, ref string _error, ref int _numeroError)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Compone HTML con saludo, descripción del sistema y liga <code>https://devadmin.ticketstar.com.mx/Cuentas/IngresaContrasena/vista.aspx?{id}_1</code>.</li>
+            <li>Configura <code>MailMessage</code> con remitente <code>boletos@ticketstar.com.mx</code>, destinatario <code>datoCorreo.des_correo</code> y BCC <code>ticketstar.com.mx@gmail.com</code>.</li>
+            <li>Configura <code>SmtpClient</code> con host AWS SES, puerto 587, TLS 1.2.</li>
+            <li>Envía con <code>smtp.Send(mail)</code>; en error de SMTP setea <code>_error</code> y <code>_numeroError=3</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> entrega la liga de primer acceso al nuevo usuario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.mae_usuariosistema_bajaBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal Boolean mae_usuariosistema_bajaBO(int id_usuario, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>mae_usuariosistema_bajaDAL</code> y valida el DataSet; retorna <code>true</code> siempre (la bandera refleja la llamada exitosa al SP).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.mae_usuariosistema_selectBO (sobrecarga con filtros)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;mae_usuariosistemaEntity&gt; mae_usuariosistema_selectBO(int idUsuario, string nomUsuario, int idCliente, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>mae_usuariosistema_selectDAL</code> → valida DataSet → proyecta columnas: <code>id_usuario</code>, <code>nom_usuario</code>, <code>des_user</code>, <code>des_password</code>, <code>des_correo</code>, <code>fec_registro</code>, <code>opc_activo</code>, <code>des_estatus</code>, <code>des_perfiles</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.mae_usuariosistema_selectGeneralBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;mae_usuariosistemaEntity&gt; mae_usuariosistema_selectGeneralBO(ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>CALL mae_usuariosistema_selectGeneral()</code> via DAL → proyecta <code>id_usuario</code>, <code>nom_usuario</code>, <code>des_user</code>, <code>des_correo</code>, <code>des_password</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.usuariosPerfilesFuncionalidades_SelectBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;usuarioPerfilEntityCuston&gt; usuariosPerfilesFuncionalidades_SelectBO(int? usuario_id, int sistema_id)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>usuariosFuncionalidades_selectDAL(usuario_id, sistema_id)</code> → proyecta el árbol de funcionalidades hijo para la sesión del usuario (<code>Session["Funcionalidades_hijos"]</code>).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.mae_usuarioSistemaPerfil_Funcionalidades_selectBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;usuarioPerfilEntityCuston&gt; mae_usuarioSistemaPerfil_Funcionalidades_selectBO(int? usuario_id, int sistema_id)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>mae_usuarioSistemaPerfil_Funcionalidades_selectDAL(...)</code> → proyecta <code>Funcionalidad_id</code> y <code>des_Descripcion</code> para el árbol padre de la sesión (<code>Session["funcionalidades"]</code>).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.cat_Funcionalidades_hijos_selectBO</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_Funcionalidades_hijos_Entity&gt;</code> con todo el catálogo de submenús.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Funcionalidades_hijos_selectDAL()</code> → <code>CALL cat_Funcionalidades_hijos_select()</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_usuariosistemaBO.mae_usuariosistema_historico_guardarBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal int mae_usuariosistema_historico_guardarBO(int id_usuario, int id_usuario_modifica, string accion, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>mae_usuariosistema_historico_guardarDAL(...)</code> que ejecuta <code>CALL mae_usuariosistema_historico_guardar(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_perfilesBO.cat_perfiles_guardarBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal int cat_perfiles_guardarBO(List&lt;cat_perfilesEntity&gt; perfil, int id_usuario_registro, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>cat_perfiles_guardarDAL(...)</code> que ejecuta <code>CALL cat_perfiles_guardar(...)</code> y lee el <code>id_perfil</code> resultante via <code>MySqlDataReader</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_perfilesBO.cat_perfiles_eliminarBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal int cat_perfiles_eliminarBO(int id_perfil, int id_usuario, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>cat_perfiles_eliminarDAL(...)</code> que ejecuta <code>CALL cat_perfiles_eliminar(perfil_id, id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_FuncionalidadesBO.cat_funcionalidades_selectBO</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> llama <code>cat_funcionalidades_selectDAL()</code> → DataSet → proyecta entidades <code>cat_FuncionalidadesEntity</code> con todos los campos del catálogo: <code>Funcionalidad_id</code>, <code>des_Posicion</code>, <code>opc_activo</code>, <code>des_UrlLiga</code>, <code>des_Descripcion</code>, <code>des_roles</code>, <code>sistema_id</code>, <code>des_icono</code>, <code>des_iconoColor</code>, <code>des_detalle</code>, <code>des_estatusAccesoDirecto</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_equiposBO.mae_equipos_selectBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;mae_equiposEntity&gt; mae_equipos_selectBO(string des_nombre, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>mae_equipos_selectDAL(des_nombre)</code> → <code>CALL mae_equipos_select_x_nombre(des_nombre)</code> → lector fila a fila.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">mae_equiposBO.set_equipos_guardarBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;mae_equiposEntity&gt; set_equipos_guardarBO(string nomEquipo, string desPath, string nomFiscal, string dirFiscal, string des_img, int id_promotor, int opc_activo, ref string, ref int)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>set_equipos_guardarDAL(...)</code> → <code>CALL mae_equipos_guardar(...)</code> → devuelve <code>id_equipo</code> resultante.</p>
+        </article>
+      </div>
+
+      <!-- 4.5 Capa DAL -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa DAL</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método DAL</th>
+              <th class="px-4 py-2 font-semibold">SP invocado</th>
+              <th class="px-4 py-2 font-semibold">Patrón de acceso</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">mae_usuariosistema_guardarDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_guardar(@id_usuario, @nom_usuario, @des_user, @des_password, @des_correo, @sRoles, @sPerfiles, @sEquipos, @opc_cambioPassword)</td><td class="px-4 py-2 font-sans">Patrón C (parámetros nombrados, using)</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_selectDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_select(idUsuario, nomUsuario, idCliente)</td><td class="px-4 py-2 font-sans">Patrón B (concatenación)</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_selectGeneralDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_selectGeneral()</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_bajaDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_baja(id_usuario)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_Valida_selectDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_Valida_select(@id_usuario)</td><td class="px-4 py-2 font-sans">Patrón C</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_historico_guardarDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_historico_guardar(id_usuario, id_usuario_modifica, accion)</td><td class="px-4 py-2 font-sans">Patrón B, ExecuteNonQuery</td></tr>
+            <tr><td class="px-4 py-2">actualizar_passwordDAL</td><td class="px-4 py-2">CALL actualizar_password(id_usuario, password)</td><td class="px-4 py-2 font-sans">Patrón B, ExecuteNonQuery</td></tr>
+            <tr><td class="px-4 py-2">usuariosFuncionalidades_selectDAL</td><td class="px-4 py-2">CALL mae_usuarioPerfilFuncionalidades_hijos_select(usuario_id, sistema_id)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuarioSistemaPerfil_Funcionalidades_selectDAL</td><td class="px-4 py-2">CALL mae_usuarioSistemaPerfil_Funcionalidades_select(usuario_id, sistema_id)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">Funcionalidades_hijos_selectDAL</td><td class="px-4 py-2">CALL cat_Funcionalidades_hijos_select()</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">cat_perfiles_selectDAL</td><td class="px-4 py-2">CALL cat_perfiles_select()</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">cat_perfiles_guardarDAL</td><td class="px-4 py-2">CALL cat_perfiles_guardar(id_perfil, nom_perfil, id_usuario_registro, des_funcionalidades, des_permisos, des_usuarios)</td><td class="px-4 py-2 font-sans">Patrón B, MySqlDataReader</td></tr>
+            <tr><td class="px-4 py-2">cat_perfiles_eventos_selectDAL</td><td class="px-4 py-2">CALL cat_perfiles_eventos_select(id_sistema, id_usuario, id_evento)</td><td class="px-4 py-2 font-sans">Patrón B, MySqlDataReader</td></tr>
+            <tr><td class="px-4 py-2">cat_perfiles_selectxIdDAL</td><td class="px-4 py-2">CALL cat_perfiles_selectxId(id_perfil)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_perfiles_usuario_selectDAL</td><td class="px-4 py-2">CALL ctl_perfiles_usuario_select(id_perfil)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_perfil_funcionalidad_selectDAL</td><td class="px-4 py-2">CALL ctl_perfil_funcionalidad_select(id_perfil)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_perfil_permiso_selectDAL</td><td class="px-4 py-2">CALL ctl_perfil_permiso_select(id_perfil)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">cat_perfiles_eliminarDAL</td><td class="px-4 py-2">CALL cat_perfiles_eliminar(perfil_id, id_usuario)</td><td class="px-4 py-2 font-sans">Patrón B, ExecuteNonQuery</td></tr>
+            <tr><td class="px-4 py-2">cat_roles_usuario_selectDAL</td><td class="px-4 py-2">CALL cat_roles_usuario_select(0, id_usuariosistema)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">cat_permisos_funcionalidad_selectDAL</td><td class="px-4 py-2">CALL cat_permisos_Funcionalidad_select(id_funcionalidad)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_usuario_permisos_selectDAL</td><td class="px-4 py-2">CALL ctl_usuario_permisos_select(id_usuario)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">mae_equipos_selectDAL (por nombre)</td><td class="px-4 py-2">CALL mae_equipos_select_x_nombre(des_nombre)</td><td class="px-4 py-2 font-sans">Patrón B, MySqlDataReader</td></tr>
+            <tr><td class="px-4 py-2">mae_equipos_usuarios_selectDAL</td><td class="px-4 py-2">CALL mae_equipos_usuarios_select(id_sistema, id_usuario)</td><td class="px-4 py-2 font-sans">Patrón B, MySqlDataReader</td></tr>
+            <tr><td class="px-4 py-2">set_equipos_guardarDAL</td><td class="px-4 py-2">CALL mae_equipos_guardar(nomEquipo, desPath, nomFiscal, dirFiscal, des_img, id_promotor, opc_activo)</td><td class="px-4 py-2 font-sans">Patrón B, MySqlDataReader</td></tr>
+            <tr><td class="px-4 py-2">mae_equipos_select_x_dominioDAL</td><td class="px-4 py-2">CALL mae_equipos_select_x_dominio(dominio)</td><td class="px-4 py-2 font-sans">Patrón B, MySqlDataReader</td></tr>
+            <tr><td class="px-4 py-2">usuario_por_evento_selectDAL</td><td class="px-4 py-2">CALL usuario_por_evento_select_v1(id_evento)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">usuario_por_promotor_selectDAL</td><td class="px-4 py-2">CALL ctl_perfiles_usuario_promotores_select_v1(id_usuario, id_perfil)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidades principales</h3>
+
+      <h4 class="mt-4 font-semibold text-slate-800">mae_usuariosistemaEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">id_usuario</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Identificador único del usuario.</td></tr>
+            <tr><td class="px-4 py-2">nom_usuario</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre completo del usuario.</td></tr>
+            <tr><td class="px-4 py-2">des_user</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre de usuario para login.</td></tr>
+            <tr><td class="px-4 py-2">des_password</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Contraseña (valor cifrado del SP).</td></tr>
+            <tr><td class="px-4 py-2">des_correo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Correo electrónico.</td></tr>
+            <tr><td class="px-4 py-2">fec_registro</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2 font-sans">Fecha de alta.</td></tr>
+            <tr><td class="px-4 py-2">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1 = activo, 0 = baja.</td></tr>
+            <tr><td class="px-4 py-2">opc_cambioPassword</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1 = forzar cambio de contraseña al primer acceso.</td></tr>
+            <tr><td class="px-4 py-2">des_estatus</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">"ACTIVO" o "BAJA" (calculado por el SP).</td></tr>
+            <tr><td class="px-4 py-2">des_perfiles</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Perfiles asignados concatenados con coma (calculado por el SP).</td></tr>
+            <tr><td class="px-4 py-2">id_perfil</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Perfil principal asignado.</td></tr>
+            <tr><td class="px-4 py-2">nom_perfil</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del perfil.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 font-semibold text-slate-800">cat_perfilesEntity (campo multiuso)</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Uso principal</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">id_perfil</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Id del perfil.</td></tr>
+            <tr><td class="px-4 py-2">nom_perfil</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del perfil.</td></tr>
+            <tr><td class="px-4 py-2">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Estado activo.</td></tr>
+            <tr><td class="px-4 py-2">num_checked</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1 si el perfil ya está asignado al usuario consultado.</td></tr>
+            <tr><td class="px-4 py-2">num_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1 si el perfil tiene acceso al evento consultado.</td></tr>
+            <tr><td class="px-4 py-2">des_funcionalidades</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">CSV de IDs de funcionalidades (al guardar).</td></tr>
+            <tr><td class="px-4 py-2">des_permisos</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">CSV de IDs de permisos (al guardar).</td></tr>
+            <tr><td class="px-4 py-2">des_usuarios</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">CSV de IDs de usuarios (al guardar).</td></tr>
+            <tr><td class="px-4 py-2">id_funcionalidad</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Funcionalidad asociada (en consultas de relación).</td></tr>
+            <tr><td class="px-4 py-2">des_Descripcion</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Descripción de la funcionalidad.</td></tr>
+            <tr><td class="px-4 py-2">id_permiso</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Permiso asociado (en consultas de relación).</td></tr>
+            <tr><td class="px-4 py-2">des_permiso</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del permiso.</td></tr>
+            <tr><td class="px-4 py-2">id_usuario</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Usuario asignado al perfil.</td></tr>
+            <tr><td class="px-4 py-2">nom_usuario</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del usuario asignado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 font-semibold text-slate-800">cat_FuncionalidadesEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">Funcionalidad_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Identificador único.</td></tr>
+            <tr><td class="px-4 py-2">des_Posicion</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Orden de aparición en el menú.</td></tr>
+            <tr><td class="px-4 py-2">des_Descripcion</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Etiqueta del ítem de menú.</td></tr>
+            <tr><td class="px-4 py-2">des_UrlLiga</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">URL de destino.</td></tr>
+            <tr><td class="px-4 py-2">des_icono</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Clase de icono CSS.</td></tr>
+            <tr><td class="px-4 py-2">des_iconoColor</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Color del icono.</td></tr>
+            <tr><td class="px-4 py-2">sistema_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Sistema al que pertenece (1 = Administradores).</td></tr>
+            <tr><td class="px-4 py-2">opc_activo</td><td class="px-4 py-2">bool</td><td class="px-4 py-2 font-sans">Indica si está habilitada.</td></tr>
+            <tr><td class="px-4 py-2">des_estatusAccesoDirecto</td><td class="px-4 py-2">bool</td><td class="px-4 py-2 font-sans">Si aparece en acceso rápido.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 font-semibold text-slate-800">mae_equiposEntity (promotor)</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">id_equipo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Identificador del promotor.</td></tr>
+            <tr><td class="px-4 py-2">nom_equipo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del promotor.</td></tr>
+            <tr><td class="px-4 py-2">nom_dominio</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Dominio web asociado.</td></tr>
+            <tr><td class="px-4 py-2">des_ruta</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Ruta relativa de recursos.</td></tr>
+            <tr><td class="px-4 py-2">nom_fiscal</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Razón social fiscal.</td></tr>
+            <tr><td class="px-4 py-2">des_direccion_fiscal</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Domicilio fiscal.</td></tr>
+            <tr><td class="px-4 py-2">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1 = activo.</td></tr>
+            <tr><td class="px-4 py-2">des_img_logo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Ruta relativa del logo.</td></tr>
+            <tr><td class="px-4 py-2">num_checked</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1 si el promotor ya está asignado al usuario consultado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 SP <code>mae_usuariosistema_guardar</code></h3>
+      <div class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5 text-sm space-y-2">
+        <p><strong>Entrada:</strong> <code>@id_Usuario int</code>, <code>@nomUsuario varchar(200)</code>, <code>@desUser varchar(100)</code>, <code>@desPassword varchar(200)</code>, <code>@desCorreo varchar(100)</code>, <code>@Roles varchar(500)</code>, <code>@Perfiles varchar(500)</code>, <code>@Equipos varchar(500)</code>.</p>
+        <p><strong>Lógica:</strong></p>
+        <ul class="list-disc list-inside text-slate-700 space-y-1">
+          <li>Si el usuario <code>@desUser</code> ya existe con los mismos equipos en otro id: devuelve <code>{-1, 'El usuario X ya Existe con los clientes: Y'}</code>.</li>
+          <li>Si <code>@id_Usuario = 0</code>: calcula nuevo <code>id_usuario</code> (MAX+1), inserta en <code>mae_usuariosistema</code>.</li>
+          <li>Si <code>@id_Usuario &gt; 0</code>: actualiza <code>mae_usuariosistema</code>; elimina y reinserta relaciones en <code>ctl_roles_usuario</code>, <code>ctl_perfiles_usuario</code>, <code>ctl_equipos_usuario</code>.</li>
+          <li>Siempre inserta los registros de roles, perfiles y equipos desde las cadenas CSV via <code>STRING_SPLIT</code>.</li>
+        </ul>
+        <p><strong>Salida:</strong> <code>{v_idUsuario int, p_desUser varchar}</code>. En conflicto devuelve <code>{-1, mensaje_error}</code>.</p>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 SP <code>mae_usuariosistema_select</code></h3>
+      <div class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5 text-sm space-y-2">
+        <p><strong>Entrada:</strong> <code>@idUsuario int</code>, <code>@nomUsuario varchar(200)</code>, <code>@idEquipo int</code>.</p>
+        <p><strong>Lógica:</strong> JOIN entre <code>mae_usuariosistema</code>, <code>ctl_equipos_usuario</code> y <code>cat_perfiles</code>; calcula <code>des_estatus</code> y <code>des_perfiles</code> concatenados. Filtros opcionales: 0 = sin filtro.</p>
+        <p><strong>Salida:</strong> <code>id_usuario, nom_usuario, des_user, des_password, des_correo, fec_registro, opc_activo, des_estatus, des_perfiles</code>.</p>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 SP <code>cat_perfiles_select</code> / <code>cat_perfiles_eventos_select</code></h3>
+      <div class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5 text-sm space-y-2">
+        <p><strong>Entrada:</strong> <code>@id_sistema int</code>, <code>@id_usuario int</code>, <code>@id_evento int</code>.</p>
+        <p><strong>Lógica:</strong> lista perfiles activos con banderas de asignación: <code>num_checked</code> (si el usuario ya tiene el perfil) y <code>num_evento</code> (si el perfil está vinculado al evento).</p>
+        <p><strong>Salida:</strong> <code>id_perfil, nom_perfil, fec_registro, opc_activo, num_checked, num_evento</code>.</p>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.5 SPs de relaciones de perfil</h3>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL cat_perfiles_guardar(id_perfil, nom_perfil, id_usuario_registro, des_funcionalidades, des_permisos, des_usuarios)</td><td class="px-4 py-2 font-sans">Upsert del perfil y sus relaciones. Retorna el <code>id_perfil</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_perfiles_eliminar(perfil_id, id_usuario)</td><td class="px-4 py-2 font-sans">Elimina el perfil y sus relaciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_perfil_funcionalidad_select(id_perfil)</td><td class="px-4 py-2 font-sans">Funcionalidades asignadas al perfil.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_perfil_permiso_select(id_perfil)</td><td class="px-4 py-2 font-sans">Permisos asignados al perfil.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_perfiles_usuario_select(id_perfil)</td><td class="px-4 py-2 font-sans">Usuarios que tienen el perfil.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_perfiles_selectxId(id_perfil)</td><td class="px-4 py-2 font-sans">Datos del perfil por ID.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.6 SPs de funcionalidades y permisos</h3>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL cat_Funcionalidades_hijos_select()</td><td class="px-4 py-2 font-sans">Catálogo completo de funcionalidades hijo (submenús).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_usuarioSistemaPerfil_Funcionalidades_select(usuario_id, sistema_id)</td><td class="px-4 py-2 font-sans">Funcionalidades padre del perfil del usuario (puebla <code>Session["funcionalidades"]</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_usuarioPerfilFuncionalidades_hijos_select(usuario_id, sistema_id)</td><td class="px-4 py-2 font-sans">Funcionalidades hijo del perfil del usuario (puebla <code>Session["Funcionalidades_hijos"]</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_permisos_Funcionalidad_select(id_funcionalidad)</td><td class="px-4 py-2 font-sans">Permisos disponibles para una funcionalidad.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_usuario_permisos_select(id_usuario)</td><td class="px-4 py-2 font-sans">Permisos activos de un usuario.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.7 SPs de promotores (mae_equipos)</h3>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL mae_equipos_select_x_nombre(des_nombre)</td><td class="px-4 py-2 font-sans">Busca promotores por nombre.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_equipos_usuarios_select(id_sistema, id_usuario)</td><td class="px-4 py-2 font-sans">Promotores con bandera de asignación al usuario.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_equipos_guardar(nomEquipo, desPath, nomFiscal, dirFiscal, des_img, id_promotor, opc_activo)</td><td class="px-4 py-2 font-sans">Upsert del promotor; retorna <code>id_equipo</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_equipos_select_x_dominio(dominio)</td><td class="px-4 py-2 font-sans">Promotor y sus eventos por dominio web.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.8 SPs auxiliares de usuario</h3>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_baja(id_usuario)</td><td class="px-4 py-2 font-sans">Baja lógica del usuario.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_Valida_select(@id_usuario)</td><td class="px-4 py-2 font-sans">Verifica existencia del usuario (usado en cambio de contraseña).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_selectGeneral()</td><td class="px-4 py-2 font-sans">Lista general de todos los usuarios (sin filtros).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_historico_guardar(id_usuario, id_usuario_modifica, accion)</td><td class="px-4 py-2 font-sans">Registra una entrada en el histórico de cambios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL usuario_por_evento_select_v1(id_evento)</td><td class="px-4 py-2 font-sans">Usuarios vinculados a un evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_perfiles_usuario_promotores_select_v1(id_usuario, id_perfil)</td><td class="px-4 py-2 font-sans">Usuarios de un promotor con un perfil dado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_roles_usuario_select(0, id_usuariosistema)</td><td class="px-4 py-2 font-sans">Roles asignados a un usuario.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Alta con <code>des_user</code> duplicado en los mismos equipos</td>
+              <td class="px-4 py-2">El SP devuelve <code>{-1, 'El usuario X ya Existe con los clientes: Y'}</code>. El BO recibe el DataSet y mapea la fila con <code>id_usuario=-1</code>; el code-behind debe interpretar ese valor como rechazo.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Alta de usuario nuevo (<code>id_usuario = 0</code>)</td>
+              <td class="px-4 py-2">El SP calcula el nuevo ID como <code>MAX(id_usuario)+1</code>. Posterior al SP, el BO invoca <code>enviarPassword</code>. Si el SMTP falla, el usuario queda creado en BD pero sin correo; <code>_error</code> refleja el fallo.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Edición de usuario existente</td>
+              <td class="px-4 py-2">El SP borra y reinserta todas las relaciones de roles, perfiles y equipos en cada edición, usando <code>STRING_SPLIT</code> con las cadenas CSV.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Guardar promotor sin imagen nueva</td>
+              <td class="px-4 py-2"><code>imageData == ""</code>: se usa la ruta de imagen existente (<code>des_imagenPlantillasBD</code>); no se escribe ningún archivo en disco.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Guardar promotor con imagen</td>
+              <td class="px-4 py-2">Los bytes base64 se decodifican y escriben en disco. Si la escritura falla (permisos o ruta inválida), el promotor queda guardado en BD sin la imagen actualizada.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Perfil con <code>id_perfil=0</code></td>
+              <td class="px-4 py-2">El DAL de <code>cat_perfiles_guardar</code> pasa el 0 directamente al SP; el SP interpreta 0 como nuevo registro.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Consulta de perfiles con <code>id_evento=0</code></td>
+              <td class="px-4 py-2">La bandera <code>num_evento</code> devuelve 0 para todos los perfiles (sin evento de referencia).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold"><code>perfiles_select</code> de la pantalla Usuarios vs Perfiles</td>
+              <td class="px-4 py-2">Ambas pantallas llaman a <code>cat_perfiles_eventos_select</code>; la distinción es el contexto (gestión de usuario vs gestión de perfil).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 align-top font-semibold">Sesión expirada en WebMethod</td>
+              <td class="px-4 py-2"><code>HttpContext.Current.Session["datosUsuario"]</code> devuelve null; el code-behind no valida esto en todos los WebMethods, por lo que puede lanzar <code>NullReferenceException</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li>
+          <strong>Funcionalidades de menú:</strong> para agregar un nuevo ítem al menú del panel, se inserta un registro en <code class="bg-slate-200 px-1 rounded">cat_FuncionalidadesEntity</code> (tabla <code class="bg-slate-200 px-1 rounded">cat_funcionalidades</code>) y se vincula al perfil via <code class="bg-slate-200 px-1 rounded">ctl_perfil_funcionalidad</code>. No requiere cambios en código.
+        </li>
+        <li>
+          <strong>Nuevos permisos:</strong> se agregan en la tabla <code class="bg-slate-200 px-1 rounded">cat_permisos</code> vinculados a una funcionalidad; el SP <code class="bg-slate-200 px-1 rounded">cat_permisos_Funcionalidad_select</code> los devuelve automáticamente.
+        </li>
+        <li>
+          <strong>Histórico de cambios:</strong> el WebMethod <code class="bg-slate-200 px-1 rounded">mae_usuariosistema_historico_guardar</code> permite registrar cualquier acción sobre el usuario. Se puede llamar desde el JavaScript de la pantalla en cualquier operación de edición.
+        </li>
+        <li>
+          <strong>Perfil con multi-evento:</strong> el SP <code class="bg-slate-200 px-1 rounded">cat_perfiles_eventos_select</code> acepta <code class="bg-slate-200 px-1 rounded">id_evento</code> para marcar la vinculación del perfil a ese evento (<code class="bg-slate-200 px-1 rounded">ctl_evento_perfiles</code>). Se puede extender la UI para gestionar esta asignación.
+        </li>
+        <li>
+          <strong>Promotores adicionales por dominio:</strong> <code class="bg-slate-200 px-1 rounded">mae_equipos_select_x_dominio</code> expone datos enriquecidos (eventos, recintos, localidades) para integraciones de front-end público o APIs. Cualquier nuevo campo en <code class="bg-slate-200 px-1 rounded">mae_equipos</code> se puede proyectar aquí.
+        </li>
+        <li>
+          <strong>Roles:</strong> la entidad <code class="bg-slate-200 px-1 rounded">cat_rolesEntity</code> y el SP <code class="bg-slate-200 px-1 rounded">cat_roles_usuario_select</code> están operativos para asignar roles adicionales a los usuarios. La expansión de la lógica de autorización basada en roles puede hacerse extendiendo el <code class="bg-slate-200 px-1 rounded">CustomRole</code> provider.
+        </li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Usuarios, Perfiles y Promotores — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

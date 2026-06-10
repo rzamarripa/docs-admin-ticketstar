@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Plantillas de Boleto · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Plantillas de Boleto</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Gestión de plantillas de impresión de boletos en el panel de administración TicketStar:
+        creación asistida por pasos, posicionamiento visual de campos, asignación de perfiles
+        de usuario y persistencia de imágenes de fondo y complemento en disco.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-500 mr-2">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite a los administradores <strong>definir y mantener plantillas de impresión</strong> para los boletos
+        físicos (impresora térmica/ZPL) y digitales (PDF). Cada plantilla registra:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>El <strong>tipo de plantilla</strong> (impresora física o PDF) y el <strong>tipo de boleto</strong> (tamaño carta, boleto, carnet vertical, carnet horizontal, XPRINTER, RIBETEC, etc.).</li>
+        <li>Un conjunto de <strong>campos posicionados</strong> (nombre del evento, fecha, zona, asiento, QR, imagen complemento, etc.) con coordenadas X/Y, tamaño de letra, fuente, alineación y valor predeterminado.</li>
+        <li>Una <strong>imagen de fondo</strong> (<code class="bg-slate-200 px-1 rounded">imgPlantillasPdf/</code>) que se replica en múltiples rutas del servidor según el ambiente activo.</li>
+        <li>Los <strong>perfiles de usuario</strong> autorizados a usar la plantilla desde el punto de venta (taquilla).</li>
+      </ol>
+      <p class="mt-4 font-semibold text-slate-700">Responsabilidades del módulo:</p>
+      <ol class="mt-2 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Mostrar la lista de plantillas existentes filtrada por perfil.</li>
+        <li>Guiar la creación en un asistente de cuatro pasos (Básico → Configuración → Perfiles → Contenido).</li>
+        <li>Persistir cabecera de la plantilla y cada campo posicionado en una transacción multi-CALL.</li>
+        <li>Copiar las imágenes (base64 → bytes) a las rutas de servidor configuradas.</li>
+        <li>Eliminar una plantilla por ID de usuario.</li>
+        <li>Consultar los campos del catálogo (<code class="bg-slate-200 px-1 rounded">cat_campos</code>) para alimentar el selector de contenido.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/Plantilla/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla principal: lista de plantillas + asistente multi-paso de creación/edición. Usa <code>SiteMenu.Master</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/Plantilla/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code>, WebMethods AJAX: <code>plantillas_select</code>, <code>plantilla_guardar</code>, <code>plantilla_eliminar</code>, <code>campo_plantilla_select_select</code>, <code>perfiles_select</code>, <code>plantilla_perfiles_select</code>, <code>imprimir_pdf</code>, <code>cat_campos_select</code>, <code>ctl_evento_plantillas_select</code>, <code>ctl_detalle_ventas_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/Plantilla/js/vista.5.1.js</td>
+              <td class="px-4 py-2">UI (JavaScript)</td>
+              <td class="px-4 py-2 font-sans">Lógica de cliente: asistente de pasos, posicionamiento visual de campos sobre imagen de boleto, llamadas AJAX a los WebMethods, generación de listas de imágenes.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_plantillasEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO principal: cabecera de plantilla + campo posicionado.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_tipoPlantillaEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO catálogo: tipo de plantilla (<code>TipoPlantilla_id</code>, <code>des_TipoPlantilla</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/custom/cat_plantillasEntityInterface.cs</td>
+              <td class="px-4 py-2">Entity (interfaz)</td>
+              <td class="px-4 py-2 font-sans">Envelope de respuesta AJAX: <code>datos</code>, <code>error</code>, <code>numeroError</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/custom/cat_tipoPlantillaEntityInterface.cs</td>
+              <td class="px-4 py-2">Entity (interfaz)</td>
+              <td class="px-4 py-2 font-sans">Envelope de respuesta AJAX para tipo de plantilla.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_plantillasBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de negocio: valida DataSet, proyecta a entidades, orquesta DAL para CRUD de plantillas y campos.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_tipoPlantillaBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Consulta de catálogo de tipos de plantilla.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_plantillasDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL: <code>CALL</code> a SPs de plantillas, campos y perfiles.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_tipoPlantillaDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL: <code>CALL cat_tipoPlantilla_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Métodos públicos de delegación: <code>cat_plantillas_select</code>, <code>cat_plantillas_guardar</code>, <code>cat_plantillas_eliminar</code>, <code>ctl_campo_plantilla_select</code>, <code>ctl_plantilla_perfiles_select</code>, <code>cat_campos_select</code>, <code>cat_tipoPlantilla_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Script/cat_plantillas_select.sql</td>
+              <td class="px-4 py-2">SQL</td>
+              <td class="px-4 py-2 font-sans">Script de referencia del SP de consulta de plantillas por evento.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Carga inicial de la pantalla y lista de plantillas</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Principal/Plantilla/vista.aspx
+  ▼
+[UI] vista.Page_Load
+  │  Session["datosUsuario"] == null → Redirect login
+  │  !IsPostBack → (sin inicializacion adicional en postback)
+  ▼
+[JS] document.ready → plantillas_select() + perfiles_select() + campos_select()
+  │  $.ajax → PageMethod plantillas_select(id_perfil=0)
+  ▼
+[WebMethod] plantillas_select(int id_perfil)
+  │  new Facade().cat_plantillas_select(id_perfil, ref _error, ref _numError)
+  ▼
+[Facade] cat_plantillas_select → cat_plantillasBO.cat_plantillas_selectBO
+  ▼
+[DAL] cat_plantillas_selectDAL(id_perfil)
+  │  CALL cat_plantillas_selectGeneral(@id_perfil)
+  ▼
+[MySQL] SP: retorna plantilla_id, des_plantilla, tipoPlantilla_id,
+              tipoBoleto_id, fec_registro, des_TipoPlantilla, des_tipoBoleto
+  ▼
+[BO] Utilerias_DataSetValido → proyecta filas → List&lt;cat_plantillasEntity&gt;
+  ▼
+[WebMethod] empaqueta en cat_plantillasEntityInterface { datos, error, numeroError }
+  ▼
+[JS] renderiza tabla HTML en #divTablaPlantillas</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Creación / edición de plantilla (asistente multi-paso)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] usuario hace clic en "Nuevo" → muestra #DivA (asistente)
+  │
+  │  Paso 1 — Básico:  txtNombre
+  │  Paso 2 — Configuración: radioTipoPlantilla (1=Impresora, 2=PDF)
+  │                          radioTipoBoleto (1..9)
+  │  Paso 3 — Perfiles: checkboxes cargados por perfiles_select()
+  │  Paso 4 — Contenido: imagen de fondo (file input), campos posicionados
+  │           al hacer clic "Next" en paso 4 → guardar()
+  ▼
+[JS] guardar()
+  │  Construye List&lt;plantillaEntity&gt; con cabecera y campos arrastrados
+  │  Construye imagenesComplemento[] (base64) + imagen de fondo (base64)
+  │  $.ajax → PageMethod plantilla_guardar(plantillas, imageData, id_plantilla,
+  │                                         des_imagenPlantillasBD, nombreplatilla)
+  ▼
+[WebMethod] plantilla_guardar(...)
+  │  Lee Session["datosUsuario"][0].id_usuario
+  │  Construye nombre de archivo: "Plantilla" + nombreplatilla + id_plantilla + ".jpg"
+  │  rutaImgPlantilla = "imgPlantillasPdf/" + nombre   (ruta para BD)
+  │  Itera imageData[] (n-1 complementos + 1 fondo, ultimo elemento = fondo):
+  │    - Complemento (i &lt; last): guarda bytes en path y pathWeb si el directorio existe
+  │    - Fondo (i == last):
+  │        si imageData[i] != "" → escribe en pathWeb, path y pathWebWebhook
+  │        si imageData[i] == "" → rutaImgPlantilla = des_imagenPlantillasBD (conserva existente)
+  │  IDplantilla = Facade.cat_plantillas_guardar(plantillas, id_usuario,
+  │                   rutaImgPlantilla, NombresDeLasImagenesComplemento, ...)
+  ▼
+[Facade] cat_plantillas_guardar → cat_plantillasBO.cat_plantillas_guardarBO
+  ▼
+[DAL] cat_plantillas_guardarDAL(...)
+  │  CALL cat_plantillas_guardar(plantilla_id, des_plantilla, tipoPlantilla_id,
+  │                               tipoBoleto_id, des_perfiles, id_usuario)
+  │  → retorna plantilla_id (nuevo o existente)
+  │  Para cada item en plantillas[]:
+  │    si id_campo == 34 (imagen complemento):
+  │      des_valor_predeterminado = NombresDeLasImagenesComplemento[contador++]
+  │    CALL ctl_campo_plantilla_guardar(id_campo_plantilla, plantilla_id, id_campo,
+  │         id_usuario_registro, posicionX, posicionY, tamañoLetra,
+  │         des_valor_predeterminado, orientacionTexto, estiloTexto,
+  │         id_formado, rutaImgPlantilla, font_family,
+  │         ancho_contenedor, alto_contenedor, alineacion_texto)
+  ▼
+[WebMethod] retorna IDplantilla (int)
+  ▼
+[JS] avanza al paso "ÉXITO"</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Eliminación de plantilla</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] usuario hace clic en botón eliminar de la tabla
+  │  $.ajax → PageMethod plantilla_eliminar(id_plantilla, id_usuario)
+  ▼
+[WebMethod] plantilla_eliminar(int id_plantilla, int id_usuario)
+  │  Lee Session["datosUsuario"][0].id_usuario
+  │  Facade.cat_plantillas_eliminar(id_plantilla, id_usuario, ...)
+  ▼
+[Facade] → cat_plantillasBO.cat_plantillas_eliminarBO
+  ▼
+[DAL] cat_plantillas_eliminarDAL
+  │  CALL cat_plantillas_eliminar(@plantilla_id, @id_usuario)
+  │  ExecuteNonQuery → retorna 1 si ok, 0 si excepcion
+  ▼
+[WebMethod] retorna int resultado</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Consulta de campos de plantilla (edición)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] usuario selecciona plantilla para editar → campo_plantilla_select_select(id_plantilla)
+  ▼
+[WebMethod] campo_plantilla_select_select(int? id_plantilla)
+  │  Facade.ctl_campo_plantilla_select(id_plantilla, ...)
+  ▼
+[Facade] → cat_plantillasBO.ctl_campo_plantilla_selectBO
+  ▼
+[DAL] ctl_campo_plantilla_selectDAL
+  │  CALL ctl_campo_plantilla_select(@id_plantilla)
+  ▼
+[BO] proyecta: plantilla_id, des_plantilla, tipoPlantilla_id, tipoBoleto_id,
+              posicionX, posicionY, tamañoLetra, des_valor_predeterminado,
+              orientacionTexto, estiloTexto, des_TipoPlantilla, des_tipoBoleto,
+              id_campo, id_formado, img_plantilla, font_family,
+              alto_contenedor, ancho_contenedor, alineacion_texto
+  ▼
+[WebMethod] retorna cat_plantillasEntityInterface
+  ▼
+[JS] reconstruye los labels posicionados sobre la imagen del boleto</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL propagan errores por <code>ref string _error, ref int _numeroError</code>.
+        La única superficie pública es <code>Facade</code>; BO y DAL son internos.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — code-behind (<code>vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">vista.Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Principal/Plantilla/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code>; si es <code>null</code> redirige a login.</li>
+            <li>Si <code>!IsPostBack</code>: bloque vacío (inicialización delegada al JS en <code>document.ready</code>).</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> protege la página contra acceso sin sesión.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">plantillas_select(int id_perfil) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.cat_plantillasEntityInterface plantillas_select(int id_perfil)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_perfil</code> — filtro de perfil (0 = todos).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_plantillasEntityInterface</code> con la lista de plantillas o mensaje de error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> crea <code>Facade</code> → <code>cat_plantillas_select(id_perfil, ...)</code> → empaqueta resultado en el envelope.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">plantilla_guardar(List&lt;cat_plantillasEntity&gt; plantillas, List&lt;string&gt; imageData, int id_plantilla, string des_imagenPlantillasBD, string nombreplatilla) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int plantilla_guardar(...)</code></p>
+          <p class="mt-2 text-sm font-semibold">Parámetros:</p>
+          <ul class="mt-1 text-sm list-disc list-inside space-y-1 text-slate-700">
+            <li><code>plantillas</code> — lista de entidades: primera posición = cabecera, resto = campos posicionados.</li>
+            <li><code>imageData</code> — lista de strings base64; los primeros <code>n-1</code> son imágenes complemento; el último es la imagen de fondo.</li>
+            <li><code>id_plantilla</code> — 0 para nueva plantilla, &gt;0 para actualizar.</li>
+            <li><code>des_imagenPlantillasBD</code> — ruta de imagen de fondo ya guardada (usada si no se envía nueva imagen).</li>
+            <li><code>nombreplatilla</code> — sufijo para nombrar el archivo de imagen.</li>
+          </ul>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — <code>plantilla_id</code> asignado (nuevo o existente); 0 en caso de error.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>id_usuario</code> de <code>Session["datosUsuario"][0]</code>.</li>
+            <li>Construye nombre de archivo: <code>"Plantilla" + nombreplatilla + id_plantilla + ".jpg"</code>.</li>
+            <li>Inicializa <code>rutaImgPlantilla = "imgPlantillasPdf/" + nombre</code> y <code>NombresDeLasImagenesComplemento</code>.</li>
+            <li>Itera <code>imageData[]</code> de <code>i=0</code> hasta <code>i=imageData.Count-1</code>:
+              <ul class="mt-1 ml-4 list-disc space-y-1">
+                <li>Si <code>i &lt; Count-1</code> (imágenes complemento): si el string no está vacío, escribe bytes en <code>path</code> y <code>pathWeb</code>; agrega ruta relativa a <code>NombresDeLasImagenesComplemento</code>.</li>
+                <li>Si <code>i == Count-1</code> (imagen de fondo): si no está vacío escribe en <code>pathWeb</code>, <code>path</code> y <code>pathWebWebhook</code> (solo si el directorio existe); si está vacío <code>rutaImgPlantilla = des_imagenPlantillasBD</code>.</li>
+              </ul>
+            </li>
+            <li>Llama <code>Facade.cat_plantillas_guardar(plantillas, id_usuario, rutaImgPlantilla, NombresDeLasImagenesComplemento, ...)</code>.</li>
+            <li>Retorna <code>IDplantilla</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> persiste la cabecera de plantilla, todos sus campos posicionados y copia los archivos de imagen en disco.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">plantilla_eliminar(int id_plantilla, int id_usuario) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int plantilla_eliminar(int id_plantilla, int id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_plantilla</code>, <code>id_usuario</code> (complementado desde sesión).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — 1 si se eliminó correctamente, 0 si error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>id_usuario</code> de sesión; <code>Facade.cat_plantillas_eliminar(id_plantilla, id_usuario, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">campo_plantilla_select_select(int? id_plantilla) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.cat_plantillasEntityInterface campo_plantilla_select_select(int? id_plantilla)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_plantillasEntityInterface</code> con la lista de campos posicionados de la plantilla.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_campo_plantilla_select(id_plantilla, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">perfiles_select() <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.cat_perfilesEntityInterface perfiles_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> lista de perfiles (<code>cat_perfilesEntity</code>) para los checkboxes del paso 3.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.cat_perfiles_select(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">plantilla_perfiles_select(int id_plantilla) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.cat_plantillasEntityInterface plantilla_perfiles_select(int id_plantilla)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> lista de <code>id_perfil</code> asignados a la plantilla (usados para pre-seleccionar checkboxes en edición).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_plantilla_perfiles_select(id_plantilla, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf(int id_perfil) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int imprimir_pdf(int id_perfil)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — 1 si preparó la sesión para reporte, 0 si no hay datos.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>mobileDAL.cat_plantillasDAL</code> directamente → <code>cat_plantillas_selectDAL(id_perfil, ...)</code>.</li>
+            <li>Si el DataSet es válido: guarda en sesión <code>"Nombre_archivo"</code>, <code>"DSImpresion"</code>, <code>"Ruta"</code> (ruta al reporte Crystal <code>~/Principal/Reportes/ListadoPlantillas.rpt</code>).</li>
+            <li>Retorna 1.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_campos_select() <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.cat_plantillasEntityInterface cat_campos_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> catálogo de campos disponibles (<code>id_campos</code>, <code>nom_campo</code>) para el selector del editor de plantilla.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.cat_campos_select(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_evento_plantillas_select(int id_evento, int id_plantilla) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_eventoPlantillasEntityInterface</code> — asociaciones evento-plantilla para preview/impresión de boleto duro.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_evento_plantillas_select(id_evento, id_plantilla, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_detalle_ventas_select(int id_venta) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_detalle_ventasEntityInterface</code> — detalle de venta para generación de boleto duro de prueba.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_detalle_ventas_select(id_venta, 1, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mensaje(string sAviso) <span class="text-xs text-slate-400">(privado)</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>. Registra un bloque de script de alerta JavaScript en la respuesta.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa BO — <code>cat_plantillasBO</code> y <code>Facade</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método (Facade → BO)</th>
+              <th class="px-4 py-2 font-semibold">Firma simplificada</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_select (por perfil)</td>
+              <td class="px-4 py-2 font-mono">(int? id_perfil, ref _error, ref _numError)</td>
+              <td class="px-4 py-2">List&lt;cat_plantillasEntity&gt;</td>
+              <td class="px-4 py-2">Lista de plantillas para la grilla, filtradas por perfil.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_select (por evento)</td>
+              <td class="px-4 py-2 font-mono">(int id_usuario, int id_evento, int opc_digital, ref...)</td>
+              <td class="px-4 py-2">List&lt;cat_plantillasEntity&gt;</td>
+              <td class="px-4 py-2">Lista de plantillas para el punto de venta, con indicador <code>num_evento</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_campo_plantilla_select</td>
+              <td class="px-4 py-2 font-mono">(int? id_plantilla, ref...)</td>
+              <td class="px-4 py-2">List&lt;cat_plantillasEntity&gt;</td>
+              <td class="px-4 py-2">Campos posicionados de una plantilla (para edición).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_guardar</td>
+              <td class="px-4 py-2 font-mono">(List&lt;Entity&gt;, int id_usuario, string ruta, List&lt;string&gt; rutas_complemento, ref...)</td>
+              <td class="px-4 py-2">int (plantilla_id)</td>
+              <td class="px-4 py-2">Inserta o actualiza cabecera + campos posicionados en transacción multi-CALL.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_eliminar</td>
+              <td class="px-4 py-2 font-mono">(int id_plantilla, int id_usuario, ref...)</td>
+              <td class="px-4 py-2">int</td>
+              <td class="px-4 py-2">Borra lógicamente una plantilla.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_plantilla_perfiles_select</td>
+              <td class="px-4 py-2 font-mono">(int id_plantilla, ref...)</td>
+              <td class="px-4 py-2">List&lt;cat_plantillasEntity&gt;</td>
+              <td class="px-4 py-2">Perfiles asignados a una plantilla (solo devuelve <code>id_perfil</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_campos_select</td>
+              <td class="px-4 py-2 font-mono">(ref...)</td>
+              <td class="px-4 py-2">List&lt;cat_plantillasEntity&gt;</td>
+              <td class="px-4 py-2">Catálogo de campos disponibles para posicionar.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_tipoPlantilla_select</td>
+              <td class="px-4 py-2 font-mono">(int TipoPlantilla_id, ref...)</td>
+              <td class="px-4 py-2">cat_tipoPlantillaEntity</td>
+              <td class="px-4 py-2">Descripción de un tipo de plantilla por ID.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700">
+        <strong>Patrón BO aplicado en este módulo:</strong> cada método de consulta en <code>cat_plantillasBO</code> sigue estos pasos:
+        (1) instancia el DAL: <code>new mobileDAL.cat_plantillasDAL().{metodo}DAL(...)</code>,
+        (2) valida el DataSet con <code>Utilerias.Utilerias_DataSetValido(_ds)</code>,
+        (3) proyecta filas a entidades con LINQ <code>AsEnumerable().Select(r =&gt; new cat_plantillasEntity() { ... }).ToList()</code>,
+        (4) en caso de excepción en la proyección: asigna <code>_error = _ex.Message; _numeroError = 3</code>,
+        (5) retorna la lista (o lista vacía si el DataSet no es válido).
+        El método <code>cat_plantillas_guardarBO</code> no hace proyección: delega directamente al DAL y retorna el <code>int</code> resultante.
+      </div>
+
+      <article class="mt-4 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_tipoPlantillaBO.cat_tipoPlantilla_selectBO(int TipoPlantilla_id, ref string _error, ref int _numeroError)</h4>
+        <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_tipoPlantillaEntity</code>.</p>
+        <p class="mt-1 text-sm"><strong>Algoritmo:</strong> instancia <code>cat_tipoPlantillaDAL</code> → <code>cat_tipoPlantilla_selectDAL</code> → retorna entidad.</p>
+      </article>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa DAL — <code>cat_plantillasDAL</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_plantillas_selectDAL(int? id_perfil, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_plantillas_selectGeneral(@id_perfil)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> MySqlDataAdapter + DataSet (Patrón B). Retorna <code>DataSet</code>. En caso de excepción relanza con <code>throw</code> (no asigna <code>_error</code>).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_plantillas_selectDAL(int id_sistema, int id_evento, int opc_digital, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_plantillas_select(@id_sistema, @id_evento, @opc_digital)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> MySqlDataAdapter + DataSet. Retorna <code>DataSet</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_campo_plantilla_selectDAL(int? id_plantilla, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_campo_plantilla_select(@id_plantilla)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> MySqlDataAdapter + DataSet. Retorna <code>DataSet</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_plantillas_guardarDAL(List&lt;cat_plantillasEntity&gt; plantillas, int id_usuario, string rutaImgPlantilla, List&lt;string&gt; NombresDeLasImagenesComplemento, ref string _error, ref int _numeroError) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">núcleo del guardado</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> (plantilla_id o 0 en error).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye la query de cabecera: <code>CALL cat_plantillas_guardar(plantilla_id, des_plantilla, tipoPlantilla_id, tipoBoleto_id, des_perfiles, id_usuario)</code>.</li>
+            <li>Abre conexión, ejecuta con <code>ExecuteReader</code>; si hay filas lee <code>plantilla_id</code> del resultado.</li>
+            <li>Cierra la conexión.</li>
+            <li>Itera <code>plantillas[]</code>: para cada campo:
+              <ul class="mt-1 ml-4 list-disc space-y-1">
+                <li>Si <code>id_campo == 34</code>: asigna <code>des_valor_predeterminado = NombresDeLasImagenesComplemento[ContadorPosiciones++]</code>.</li>
+                <li>Construye <code>CALL ctl_campo_plantilla_guardar(...)</code> y ejecuta <code>ExecuteNonQuery</code>.</li>
+              </ul>
+            </li>
+            <li>En excepción: <code>_error = _ex.Message; _numeroError = 3</code>; retorna 0.</li>
+            <li>Retorna <code>plantilla_id</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_plantillas_eliminarDAL(int plantilla_id, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_plantillas_eliminar(@plantilla_id, @id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>ExecuteNonQuery</code>. Retorna 1 si ok, 0 en excepción.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_plantilla_perfiles_selectDAL(int id_plantilla, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_plantilla_perfiles_select(@id_plantilla)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> MySqlDataAdapter + DataSet.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_campos_selectDAL(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_campos_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> MySqlDataAdapter + DataSet.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa DAL — <code>cat_tipoPlantillaDAL</code></h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_tipoPlantilla_selectDAL(int TipoPlantilla_id, ref string _error, ref int _numeroError)</h4>
+        <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_tipoPlantilla_select(@TipoPlantilla_id)</code></p>
+        <p class="mt-1 text-sm"><strong>Patrón:</strong> MySqlDataReader (Patrón A). Lee columna 0 (<code>TipoPlantilla_id</code>) y columna 1 (<code>des_TipoPlantilla</code>).</p>
+        <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_tipoPlantillaEntity</code>.</p>
+      </article>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code>cat_plantillasEntity</code> (campos relevantes por operación)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">plantilla_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID de la plantilla (0 = nueva).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_plantilla</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre descriptivo de la plantilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">tipoPlantilla_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = Impresora física, 2 = PDF.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">tipoBoleto_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Subtipo: 1=Carta, 2=Boleto, 3=Carnet Vertical, 4=XPRINTER, 5=RIBETEC, 6=Carnet Vertical (física), 7=Carnet Horizontal, 9=Carnet Horizontal (PDF).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_registro</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Fecha de alta de la plantilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2">bool</td><td class="px-4 py-2">Estado activo/inactivo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_campo_plantilla</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID del registro de campo posicionado (<code>ctl_campo_plantilla</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_campo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID del campo del catálogo (<code>cat_campos</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_usuario_registro</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID del usuario que registró.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">posicionX</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Coordenada X del campo en píxeles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">posicionY</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Coordenada Y del campo en píxeles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">tipoTexto</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Tipo de formato de texto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">tamañoLetra</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Tamaño de fuente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_valor_predeterminado</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Valor fijo del campo (o ruta de imagen para <code>id_campo=34</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">orientacionTexto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Orientación del texto en el boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">estiloTexto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Estilo CSS adicional.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_perfiles</td><td class="px-4 py-2">string</td><td class="px-4 py-2">String serializado con los IDs de perfil asignados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_campo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre descriptivo del campo (del catálogo).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_TipoPlantilla</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción del tipo de plantilla (join).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_tipoBoleto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción del tipo de boleto (join).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_formado</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Identificador de formato.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_perfil</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID de perfil (en consulta de perfiles asignados).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">img_plantilla</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Ruta relativa de la imagen de fondo en BD.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">font_family</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Familia de fuente CSS (sans-serif, fantasy, monospace, Georgia, Trebuchet MS).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ancho_contenedor</td><td class="px-4 py-2">int?</td><td class="px-4 py-2">Ancho del contenedor del campo en píxeles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">alto_contenedor</td><td class="px-4 py-2">int?</td><td class="px-4 py-2">Alto del contenedor del campo en píxeles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">alineacion_texto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Alineación CSS del texto (left, center, right).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_campos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID de campo (en consulta del catálogo <code>cat_campos</code>).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad <code>cat_tipoPlantillaEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">TipoPlantilla_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID del tipo de plantilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_TipoPlantilla</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción (ej. "IMPRESORA FISICA", "PDF").</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Envelope de respuesta AJAX <code>cat_plantillasEntityInterface</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">datos</td><td class="px-4 py-2">List&lt;cat_plantillasEntity&gt;</td><td class="px-4 py-2">Resultado de la consulta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">error</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Mensaje de error (vacío si ok).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">numeroError</td><td class="px-4 py-2">int</td><td class="px-4 py-2">0 = sin error, 3 = excepción técnica.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Stored Procedures</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">CALL</th>
+              <th class="px-4 py-2 font-semibold">Parámetros de entrada</th>
+              <th class="px-4 py-2 font-semibold">Resultado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_selectGeneral</td>
+              <td class="px-4 py-2 font-mono">CALL cat_plantillas_selectGeneral(@id_perfil)</td>
+              <td class="px-4 py-2"><code>id_perfil</code> (int, 0=todos)</td>
+              <td class="px-4 py-2">Cabeceras de plantilla con join de tipo y tipo boleto.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_select</td>
+              <td class="px-4 py-2 font-mono">CALL cat_plantillas_select(@id_sistema, @id_evento, @opc_digital)</td>
+              <td class="px-4 py-2">usuario, evento, digital</td>
+              <td class="px-4 py-2">Plantillas activas con indicador de asociación a evento.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_campo_plantilla_select</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_campo_plantilla_select(@id_plantilla)</td>
+              <td class="px-4 py-2"><code>id_plantilla</code></td>
+              <td class="px-4 py-2">Campos posicionados de la plantilla con todos sus atributos.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_guardar</td>
+              <td class="px-4 py-2 font-mono">CALL cat_plantillas_guardar(@plantilla_id, @des_plantilla, @tipoPlantilla_id, @tipoBoleto_id, @des_perfiles, @id_usuario)</td>
+              <td class="px-4 py-2">Cabecera de plantilla</td>
+              <td class="px-4 py-2">Retorna el <code>plantilla_id</code> (insert o update).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_campo_plantilla_guardar</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_campo_plantilla_guardar(@id_campo_plantilla, @plantilla_id, @id_campo, @id_usuario_registro, @posicionX, @posicionY, @tamañoLetra, @des_valor_predeterminado, @orientacionTexto, @estiloTexto, @id_formado, @rutaImgPlantilla, @font_family, @ancho_contenedor, @alto_contenedor, @alineacion_texto)</td>
+              <td class="px-4 py-2">Datos del campo posicionado</td>
+              <td class="px-4 py-2">Insert o update del campo.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_plantillas_eliminar</td>
+              <td class="px-4 py-2 font-mono">CALL cat_plantillas_eliminar(@plantilla_id, @id_usuario)</td>
+              <td class="px-4 py-2">ID de plantilla, ID de usuario</td>
+              <td class="px-4 py-2">Eliminación lógica.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_plantilla_perfiles_select</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_plantilla_perfiles_select(@id_plantilla)</td>
+              <td class="px-4 py-2"><code>id_plantilla</code></td>
+              <td class="px-4 py-2">Lista de <code>id_perfil</code> asignados.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_campos_select</td>
+              <td class="px-4 py-2 font-mono">CALL cat_campos_select()</td>
+              <td class="px-4 py-2">ninguno</td>
+              <td class="px-4 py-2">Catálogo de campos disponibles para posicionar (<code>id_campos</code>, <code>nom_campo</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_tipoPlantilla_select</td>
+              <td class="px-4 py-2 font-mono">CALL cat_tipoPlantilla_select(@TipoPlantilla_id)</td>
+              <td class="px-4 py-2"><code>TipoPlantilla_id</code></td>
+              <td class="px-4 py-2">Descripción del tipo de plantilla.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-sm text-slate-600 bg-sky-50 border border-sky-200 rounded-lg p-3">
+        <strong>Nota sobre el script de referencia:</strong> <code>Script/cat_plantillas_select.sql</code> contiene la versión
+        SQL Server (<code>ALTER PROC</code>, <code>with (nolock)</code>) del SP de consulta por evento. La versión viva en
+        producción es MySQL y se invoca como <code>CALL cat_plantillas_select(id_sistema, id_evento, opc_digital)</code>.
+      </p>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">id_perfil = 0 en plantillas_select</td>
+              <td class="px-4 py-2">El SP <code>cat_plantillas_selectGeneral</code> retorna todas las plantillas sin filtro de perfil.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">imageData[i] vacío para imagen de fondo</td>
+              <td class="px-4 py-2"><code>rutaImgPlantilla = des_imagenPlantillasBD</code>: se conserva la imagen ya almacenada en BD; no se escribe ningún archivo en disco.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">imageData[i] vacío para imagen complemento</td>
+              <td class="px-4 py-2">El WebMethod no escribe el archivo pero agrega la ruta relativa a <code>NombresDeLasImagenesComplemento</code>; el SP guardará la ruta aunque el archivo no exista físicamente.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">id_campo == 34 (imagen complemento)</td>
+              <td class="px-4 py-2">El DAL sustituye <code>des_valor_predeterminado</code> por la ruta del complemento correspondiente según el orden del contador.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">Directorio de destino inexistente en disco</td>
+              <td class="px-4 py-2">La escritura del archivo se omite silenciosamente (el código evalúa <code>Directory.Exists</code> antes de abrir <code>FileStream</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">id_plantilla = 0 al guardar</td>
+              <td class="px-4 py-2">El SP <code>cat_plantillas_guardar</code> crea un nuevo registro y retorna el nuevo <code>plantilla_id</code>; los campos posicionados se guardan con ese ID.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">id_plantilla &gt; 0 al guardar</td>
+              <td class="px-4 py-2">El SP actualiza la cabecera existente; <code>ctl_campo_plantilla_guardar</code> hace upsert de cada campo según <code>id_campo_plantilla</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">DataSet inválido retornado por el SP</td>
+              <td class="px-4 py-2"><code>Utilerias_DataSetValido</code> retorna <code>false</code>; el BO devuelve lista vacía sin lanzar excepción.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">Sesión expirada al invocar un WebMethod</td>
+              <td class="px-4 py-2"><code>HttpContext.Current.Session["datosUsuario"]</code> es <code>null</code>; el acceso a <code>usuario[0]</code> lanza <code>NullReferenceException</code> que el caller recibe como error HTTP 500.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">Selección "Duplicar plantilla"</td>
+              <td class="px-4 py-2">El JS envía <code>id_plantilla = 0</code> y el nuevo nombre desde <code>txtNuevoNombrePlatillaTxt</code>; el SP trata la operación como una inserción nueva.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevos tipos de boleto:</strong> agregar una opción al radio <code>radioTipoBoleto</code> en <code>vista.aspx</code> y un valor correspondiente en la tabla <code>cat_tipo_boleto</code> de la BD; el SP <code>cat_plantillas_guardar</code> recibe el ID sin cambios.</li>
+        <li><strong>Nuevos campos posicionables:</strong> insertar una fila en la tabla <code>cat_campos</code>; el catálogo se carga dinámicamente via <code>CALL cat_campos_select()</code>; el JS en <code>vista.5.1.js</code> requiere un caso adicional en el <code>switch</code> de <code>CrearDiceñoPlantilla</code>.</li>
+        <li><strong>Rutas de servidor adicionales:</strong> agregar una nueva variable <code>static string</code> de ruta y el bloque de escritura correspondiente en <code>plantilla_guardar</code>; el resto del flujo no cambia.</li>
+        <li><strong>Nuevas familias de fuente:</strong> agregar una <code>&lt;option&gt;</code> en <code>selecFamilia</code> y el caso en el <code>switch</code> del handler de cambio en <code>vista.5.1.js</code>.</li>
+        <li><strong>Preview de boleto:</strong> los WebMethods <code>ctl_evento_plantillas_select</code> y <code>ctl_detalle_ventas_select</code> ya exponen los datos necesarios para generar una vista previa o impresión de prueba desde el mismo módulo.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Plantillas de Boleto — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Autenticación / Login · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Autenticación / Login</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Ingreso al sistema administrador (boletera TicketStar): login con Membership / Forms
+        Authentication, providers personalizados, carga de permisos en sesión, cambio de contraseña
+        y alta de usuarios por correo.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">&larr; Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Controla <strong>quién entra</strong> al panel de administración y <strong>con qué permisos</strong>.
+        Se apoya en el modelo de <strong>ASP.NET Membership + Forms Authentication + Role Provider</strong>,
+        con la validación delegada a <strong>providers personalizados</strong>
+        (<code class="bg-slate-200 px-1 rounded">CustomMember</code>,
+        <code class="bg-slate-200 px-1 rounded">CustomRole</code>) que llaman a la capa de negocio
+        (<code class="bg-slate-200 px-1 rounded">mobileBO.Facade</code>) y de ahí a stored procedures en
+        <strong>MySQL</strong>.
+      </p>
+      <p class="mt-3 font-semibold text-slate-700">Responsabilidades:</p>
+      <ol class="mt-2 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Renderizar la pantalla de ingreso y limpiar cualquier sesión previa.</li>
+        <li>Validar credenciales contra la BD (usuario + contraseña cifrada).</li>
+        <li>Forzar cambio de contraseña en el primer acceso (<code class="bg-slate-200 px-1 rounded">opc_cambioPassword</code>).</li>
+        <li>Cargar en <code class="bg-slate-200 px-1 rounded">Session</code> los datos del usuario y su árbol de <strong>funcionalidades/permisos</strong> por sistema.</li>
+        <li>Cambiar la contraseña y dar de alta usuarios (enviando liga por correo).</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">Proyecto/Cuentas/login/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla de login. Usa control <code>&lt;asp:Login ID="Login1"&gt;</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Cuentas/login/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code> (limpia sesión), <code>Login1_LoginError</code>, <code>Login1_LoggedIn</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Cuentas/CustomMenber.cs</td>
+              <td class="px-4 py-2">Seguridad (Provider)</td>
+              <td class="px-4 py-2 font-sans"><code>CustomMember : MembershipProvider</code>. Núcleo del login: <code>ValidateUser</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Cuentas/Customrole.cs</td>
+              <td class="px-4 py-2">Seguridad (Provider)</td>
+              <td class="px-4 py-2 font-sans"><code>CustomRole : RoleProvider</code>. Provee los roles del usuario.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Cuentas/IngresaContraseña/vista.aspx(.cs)</td>
+              <td class="px-4 py-2">UI + WebMethods</td>
+              <td class="px-4 py-2 font-sans">Cambio de contraseña en primer acceso. WebMethods <code>actualizar_password</code>, <code>ValidarUsuario</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Global.asax.cs</td>
+              <td class="px-4 py-2">Bootstrap</td>
+              <td class="px-4 py-2 font-sans"><code>Application_Start → LlenaConexion()</code>: carga cadenas de conexión a <code>Application["conexiones"]</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">viewModel/parametros.cs</td>
+              <td class="px-4 py-2">Infra</td>
+              <td class="px-4 py-2 font-sans"><code>Parametros</code> (Singleton) expone <code>connectionMySQL</code>/<code>connectionBD</code> desde <code>Application["conexiones"]</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/conexionesEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO con <code>connectionBD</code>, <code>connectionMySQL</code>, <code>Sistema</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Punto de entrada de negocio: <code>usuarioLogin</code>, <code>actualizar_password</code>, <code>usuarioSistemaPerfil_Funcionalidades_select</code>, …</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/mae_usuariosistemaBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de usuarios: login, permisos, alta+correo, baja, cambio password.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/mae_usuariosistemaDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso a datos MySQL (<code>CALL</code> a stored procedures).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/mae_usuariosistemaEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO del usuario del sistema (<code>des_user</code>, <code>des_password</code>, <code>id_perfil</code>, <code>opc_cambioPassword</code>…).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Script/mae_usuariosistema_select_Login.sql</td>
+              <td class="px-4 py-2">SQL</td>
+              <td class="px-4 py-2 font-sans">Script de referencia del SP de login.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagrama de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Inicio de sesión (camino feliz)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Cuentas/login/vista.aspx
+  ▼
+[UI] login.Page_Load (no postback)
+  │  Session.Clear(); FormsAuthentication.SignOut(); Roles.DeleteCookie()
+  │  POST credenciales (control asp:Login)
+  ▼
+[Provider] CustomMember.ValidateUser(username, password)
+  │  si password vacío → false
+  ▼
+[BO] Facade.usuarioLogin(usuario, contraseña)
+  ▼
+[BO] mae_usuariosistemaBO.usuarioLogin(...)
+  ▼
+[DAL] mae_usuariosistemaDAL.usuarioLogin(...)
+  │  CALL mae_usuariosistema_select_Login(@usuario, @contraseña)
+  ▼
+[BD MySQL] SP: compara des_user + des_password (cifrado) y opc_activo=1
+  │  DataSet (0..1 fila)
+  ▼
+[Provider] ValidateUser:
+  │  fila? → opc_cambioPassword==1 → return false (debe cambiar pass)
+  │  arma mae_usuariosistemaEntity → Session["datosUsuario"]
+  │  Facade.usuarioSistemaPerfil_Funcionalidades_select(id, sistema=1) → Session["funcionalidades"]
+  │  Facade.usuariosPerfilesFuncionalidades_select(id, sistema=1)      → Session["Funcionalidades_hijos"]
+  │  return true
+  ▼
+[UI] control asp:Login → FormsAuthentication ticket + redirect (DestinationPageUrl)
+       (en error: Login1_LoginError muestra toast 5s)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Cambio de contraseña (primer acceso)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Correo de alta → liga .../Cuentas/IngresaContraseña/vista.aspx?{id}_1
+  ▼
+[UI] vista.aspx (JS) → PageMethod actualizar_password(password, usuario)
+  ▼
+[UI WebMethod] vista.actualizar_password → Facade.actualizar_password
+  ▼
+[BO] mae_usuariosistemaBO.actualizar_passwordBO
+  ▼
+[DAL] actualizar_passwordDAL → CALL actualizar_password(id, password)
+  ▼
+[BD MySQL] SP actualizar_password
+  ▼  Session["datosUsuario"] = null  (fuerza re-login)</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL devuelven datos y propagan estado por
+        parámetros <code>ref string _error, ref int _numeroError</code>. La fachada
+        <code>Facade</code> es la única superficie <code>public</code> de negocio; BO/DAL son
+        <code>internal</code>/<code>public</code> internos.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">login.Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Cuentas/login/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Firma:</strong> <code>protected void Page_Load(object, EventArgs)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Si <code>!IsPostBack</code>: <code>Session.Clear()</code>.</li>
+            <li><code>FormsAuthentication.SignOut()</code> (borra ticket de auth).</li>
+            <li><code>Roles.DeleteCookie()</code> (borra cookie de roles).</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> deja al usuario totalmente deslogueado al abrir la pantalla.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">login.Login1_LoginError(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> void. Registra un script de inicio que muestra/oculta un toast de error 5 s.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">login.Login1_LoggedIn(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> void. Cuerpo vacío. Punto de extensión natural para lógica post-login.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">vista.actualizar_password(string password, int usuario) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Cuentas/IngresaContraseña/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Firma:</strong> <code>public static int actualizar_password(string password, int usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>password</code> (nueva contraseña); <code>usuario</code> (id).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> int (resultado de <code>Facade.actualizar_password</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> crea <code>Facade</code> → <code>actualizar_password(usuario, password, ...)</code> → <code>Session["datosUsuario"]=null</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> persiste la contraseña; invalida la sesión para forzar re-login.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">vista.ValidarUsuario(int usuario) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>Entity.custom.mae_usuariosistemaEntityInterface</code> (<code>datos</code>, <code>error</code>, <code>numeroError</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.mae_usuariosistema_Valida_select(usuario, ...)</code> y empaqueta resultado + estado.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 Provider de Membership — CustomMember (<code>CustomMenber.cs</code>)</h3>
+      <p class="mt-2 text-sm text-slate-600">Hereda <code>MembershipProvider</code>. Los miembros activos del flujo son los siguientes.</p>
+
+      <article class="mt-3 bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">bool ValidateUser(string username, string password) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">núcleo del login</span></h4>
+        <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public override bool ValidateUser(string username, string password)</code></p>
+        <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>username</code>, <code>password</code> (desde el control Login).</p>
+        <p class="mt-1 text-sm"><strong>Retorno:</strong> bool — true si credenciales válidas y sin cambio de password pendiente.</p>
+        <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>Inicializa <code>_resultado=false</code>, <code>Fk_sistema_id=1</code> (sistema "Administradores").</li>
+          <li>Si <code>password==""</code> o <code>length&lt;1</code> → return false (guarda temprana).</li>
+          <li><code>Facade.usuarioLogin(username, password)</code> → <code>DataSet</code>.</li>
+          <li>Si hay fila:
+            <ul class="ml-4 mt-1 list-disc list-inside space-y-1">
+              <li>Lee <code>opc_cambioPassword</code>; si <code>==1</code> → return false (debe cambiar contraseña antes de entrar).</li>
+              <li><code>_resultado=true</code>.</li>
+              <li>Construye <code>mae_usuariosistemaEntity</code> con correo, nombre, user, password, activo, id, perfil.</li>
+              <li><code>Session["datosUsuario"] = List&lt;Entity&gt;</code>.</li>
+              <li><code>usuarioSistemaPerfil_Funcionalidades_select(id, 1)</code> → si &gt;0 → <code>Session["funcionalidades"]</code>.</li>
+              <li><code>usuariosPerfilesFuncionalidades_select(id, 1)</code> → si &gt;0 → <code>Session["Funcionalidades_hijos"]</code>.</li>
+            </ul>
+          </li>
+          <li>return <code>_resultado</code>.</li>
+        </ol>
+        <p class="mt-2 text-sm"><strong>Efectos:</strong> llena la sesión con identidad y menú de permisos; es la fuente que consumen las MasterPages/menú.</p>
+      </article>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">MembershipUser GetUser(string username, bool userIsOnline)</h4>
+          <p class="mt-2 text-sm">Devuelve un <code>MembershipUser</code> ("CustomMember") requerido por el control de login.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">MembershipUserCollection GetAllUsers(int, int, out int totalRecords)</h4>
+          <p class="mt-2 text-sm">Devuelve una colección con un usuario (<code>"ME"</code>).</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Provider de Roles — CustomRole (<code>Customrole.cs</code>)</h3>
+      <div class="mt-3 space-y-3">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <p class="text-sm"><code class="font-mono text-sky-700">GetAllRoles()</code> → <code>["Me"]</code>.</p>
+          <p class="mt-1 text-sm"><code class="font-mono text-sky-700">GetRolesForUser(username)</code> → roles del usuario (la autorización efectiva se resuelve por <code>Session["funcionalidades"]</code>).</p>
+          <p class="mt-1 text-sm"><code class="font-mono text-sky-700">IsUserInRole(username, roleName)</code> → <code>true</code> cuando aplica la condición de sesión correspondiente.</p>
+          <p class="mt-1 text-sm"><code class="font-mono text-sky-700">RoleExists</code> → <code>true</code>. <code class="font-mono text-sky-700">GetUsersInRole</code> → <code>["Me"]</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.4 Capa BO — mae_usuariosistemaBO y Facade (auth)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método (Facade → BO)</th>
+              <th class="px-4 py-2 font-semibold">Firma</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Notas</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">usuarioLogin</td>
+              <td class="px-4 py-2 font-mono">usuarioLogin(string usuario, string contraseña)</td>
+              <td class="px-4 py-2">DataSet</td>
+              <td class="px-4 py-2">Delega a DAL. Camino del login.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">usuarioSistemaPerfil_Funcionalidades_select</td>
+              <td class="px-4 py-2 font-mono">(int? usuario_id, int sistema_id)</td>
+              <td class="px-4 py-2">List&lt;usuarioPerfilEntityCuston&gt;</td>
+              <td class="px-4 py-2">Menú/funcionalidades del perfil.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">usuariosPerfilesFuncionalidades_select</td>
+              <td class="px-4 py-2 font-mono">(int? usuario_id, int sistema_id)</td>
+              <td class="px-4 py-2">List&lt;…&gt;</td>
+              <td class="px-4 py-2">Funcionalidades hijas (submenú). Mapea columnas vía <code>r.Field&lt;T&gt;</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">actualizar_password (BO: actualizar_passwordBO)</td>
+              <td class="px-4 py-2 font-mono">(int id_usuario, string password, ref string, ref int)</td>
+              <td class="px-4 py-2">int</td>
+              <td class="px-4 py-2">Actualiza la contraseña vía DAL.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">mae_usuariosistema_Valida_select</td>
+              <td class="px-4 py-2 font-mono">(int usuario_id, ref string, ref int)</td>
+              <td class="px-4 py-2">List&lt;Entity&gt;</td>
+              <td class="px-4 py-2">Valida existencia para flujo de contraseña.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">mae_usuariosistema_guardar</td>
+              <td class="px-4 py-2 font-mono">(Entity usuario, string sRoles, sPerfiles, sEquipos, ref…)</td>
+              <td class="px-4 py-2">List&lt;Entity&gt;</td>
+              <td class="px-4 py-2">Alta/edición; si <code>id==0</code> dispara <code>enviarPassword</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <article class="mt-4 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">void enviarPassword(List&lt;Entity&gt; usuario, Entity datoCorreo, string subject, ref string, ref int)</h4>
+        <p class="mt-2 text-sm"><strong>Algoritmo:</strong> arma HTML con liga a <code>IngresaContraseña/vista.aspx?{id}_1</code>; envía con <code>SmtpClient</code> (AWS SES, TLS 1.2, puerto 587); BCC a buzón interno.</p>
+        <p class="mt-1 text-sm"><strong>Efectos:</strong> correo de alta de usuario.</p>
+      </article>
+
+      <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700">
+        <strong>Patrón BO repetido (referencia para otros módulos):</strong> cada método (a) llama al DAL, (b) valida el
+        <code>DataSet</code> con <code>Utilerias_DataSetValido</code>, (c) chequea que no exista columna <code>"error"</code>, (d) proyecta
+        filas a entidades con LINQ <code>AsEnumerable().Select(r =&gt; new Entity{ ... = r.Field&lt;T&gt;("col") })</code>, (e)
+        captura excepciones poniendo <code>_numeroError=3</code>.
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.5 Capa DAL — mae_usuariosistemaDAL</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">DataSet usuarioLogin(string usuario, string contraseña)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL mae_usuariosistema_select_Login(@usuario, @contraseña)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> abre <code>MySqlConnection</code> (con <code>using</code>), agrega los parámetros con <code>AddWithValue</code>, <code>MySqlDataAdapter.Fill(ds)</code>, retorna <code>DataSet</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">int actualizar_passwordDAL(int id_usuario, string password, ref string, ref int)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL actualizar_password(id_usuario, password)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> crea <code>MySqlCommand</code>, <code>CommandTimeout=60</code>, <code>Open()</code>, <code>ExecuteNonQuery()</code>, retorna 1; en error setea <code>_error</code>/<code>_numeroError=3</code> y retorna 0.</p>
+        </article>
+      </div>
+
+      <h4 class="mt-4 font-semibold text-slate-700 text-sm">Otros métodos del archivo (resumen)</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-xs">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">SQL</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono">
+            <tr>
+              <td class="px-4 py-2">mae_usuariosistema_guardarDAL</td>
+              <td class="px-4 py-2">CALL mae_usuariosistema_guardar(@...)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">mae_usuariosistema_Valida_selectDAL</td>
+              <td class="px-4 py-2">CALL mae_usuariosistema_Valida_select(@id_usuario)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">usuariosFuncionalidades_selectDAL</td>
+              <td class="px-4 py-2">CALL mae_usuarioPerfilFuncionalidades_hijos_select(id, sis)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">mae_usuarioSistemaPerfil_Funcionalidades_selectDAL</td>
+              <td class="px-4 py-2">CALL mae_usuarioSistemaPerfil_Funcionalidades_select(id, sis)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">mae_usuariosistema_selectDAL</td>
+              <td class="px-4 py-2">CALL mae_usuariosistema_select(id, nom, cli)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">mae_usuariosistema_bajaDAL</td>
+              <td class="px-4 py-2">CALL mae_usuariosistema_baja(id)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <div class="mt-4 grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h3 class="font-semibold text-slate-800">5.1 Entidad mae_usuariosistemaEntity (campos relevantes al login)</h3>
+          <p class="mt-2 text-sm font-mono text-slate-700">
+            id_usuario:int · nom_usuario:string · des_user:string · des_password:string (cifrado) ·
+            des_correo:string · opc_activo:int · opc_cambioPassword:int (1 ⇒ forzar cambio) · id_perfil:int
+          </p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h3 class="font-semibold text-slate-800">5.2 SP mae_usuariosistema_select_Login</h3>
+          <p class="mt-2 text-sm"><strong>Entrada:</strong> <code>@usuario</code> (<code>des_user</code>), <code>@contraseña</code> (<code>des_password</code>).</p>
+          <p class="mt-1 text-sm"><strong>Lógica:</strong> filtra por <code>des_user</code>, <code>opc_activo=1</code> y compara la contraseña descifrando <code>des_password</code> con <code>DECRYPTBYPASSPHRASE</code>.</p>
+          <p class="mt-1 text-sm"><strong>Salida:</strong> <code>id_usuario, nom_usuario, des_user, des_password, des_correo</code> (la versión viva además expone <code>opc_activo, opc_cambioPassword, id_perfil</code>, que <code>ValidateUser</code> consume).</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h3 class="font-semibold text-slate-800">5.3 SP actualizar_password</h3>
+          <p class="mt-2 text-sm"><strong>Entrada:</strong> <code>id_usuario</code>, <code>password</code>. Actualiza <code>des_password</code>.</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h3 class="font-semibold text-slate-800">5.4 SPs de permisos</h3>
+          <p class="mt-2 text-sm">
+            <code>mae_usuarioSistemaPerfil_Funcionalidades_select(usuario_id, sistema_id)</code> y
+            <code>mae_usuarioPerfilFuncionalidades_hijos_select(usuario_id, sistema_id)</code> →
+            menú/funcionalidades por perfil y sistema (los que pueblan
+            <code>Session["funcionalidades"]</code> / <code>Session["Funcionalidades_hijos"]</code>).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-2">Password vacío</td>
+              <td class="px-4 py-2"><code>ValidateUser</code> retorna false sin tocar BD.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Usuario inexistente o inactivo (<code>opc_activo≠1</code>)</td>
+              <td class="px-4 py-2">El SP no devuelve filas → login negado.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2"><code>opc_cambioPassword==1</code></td>
+              <td class="px-4 py-2">Login negado aunque la contraseña sea correcta; el usuario debe cambiarla primero.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Reabrir login con sesión viva</td>
+              <td class="px-4 py-2"><code>Page_Load</code> la limpia siempre (evita estados zombi).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Alta de usuario (<code>id==0</code>)</td>
+              <td class="px-4 py-2">Se dispara <code>enviarPassword</code> con la liga de primer acceso.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Post-login:</strong> implementar <code>Login1_LoggedIn</code> (hoy vacío) para auditoría, último acceso o redirección por perfil.</li>
+        <li><strong>Multi-sistema:</strong> <code>Fk_sistema_id=1</code> está fijo en <code>ValidateUser</code>; parametrizarlo permite soportar otros sistemas.</li>
+        <li><strong>Autorización por roles:</strong> la autorización efectiva vive en <code>Session["funcionalidades"]</code>; puede consolidarse o ampliarse el <code>RoleProvider</code> para exponerla como roles.</li>
+        <li><strong>Nuevos campos de usuario:</strong> se agregan en la entidad + el SP <code>mae_usuariosistema_select_Login</code> + el mapeo de <code>ValidateUser</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Autenticación / Login — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

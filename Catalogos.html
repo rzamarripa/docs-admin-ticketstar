@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Catálogos · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Catálogos</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Administración CRUD de seis catálogos de datos maestros del sistema administrador TicketStar
+        (boletera): ciudades/municipios, puntos de venta físicos, descuentos, patrocinadores con imagen,
+        preguntas frecuentes por evento y promociones (paquetes de boletos con precio especial).
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400 mr-2">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Provee la administración CRUD de seis conjuntos de datos maestros que alimentan la
+        configuración de eventos y el proceso de venta. Cada catálogo sigue el mismo patrón de
+        tres capas (<strong>Entity / DAL / BO + Facade</strong>) y expone su funcionalidad vía
+        <code class="bg-slate-200 px-1 rounded">[WebMethod]</code> estáticos consumidos por JavaScript en el navegador.
+      </p>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">Responsabilidades agrupadas</h3>
+      <ol class="mt-3 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Ciudades</strong> (<code class="bg-slate-200 px-1 rounded">cat_estados</code> / <code class="bg-slate-200 px-1 rounded">cat_municipios</code>): mantener el listado de estados y municipios con coordenadas geográficas.</li>
+        <li><strong>Puntos de venta</strong> (<code class="bg-slate-200 px-1 rounded">cat_puntosventa</code>): registrar puntos de venta físicos con dirección y enlace a Google Maps.</li>
+        <li><strong>Descuentos</strong> (<code class="bg-slate-200 px-1 rounded">cat_descuentos</code>): definir tipos de descuento (porcentual o fijo) y asociarlos a eventos, zonas y secciones específicas.</li>
+        <li><strong>Patrocinadores</strong> (<code class="bg-slate-200 px-1 rounded">cat_patrocinadores</code>): registrar patrocinadores con imagen (base64 recibida desde JS, guardada en disco) y vigencia de fechas.</li>
+        <li><strong>FAQ</strong> (<code class="bg-slate-200 px-1 rounded">cat_preguntasFrecuentes_evento</code>): gestionar preguntas y respuestas frecuentes por evento.</li>
+        <li><strong>Promociones</strong> (<code class="bg-slate-200 px-1 rounded">cat_promociones</code>): configurar paquetes promocionales (N boletos por precio especial) con vigencia, canal (taquilla/línea) y restricción por usuario, asociados a eventos y zonas.</li>
+      </ol>
+
+      <div class="mt-5 bg-sky-50 border border-sky-200 rounded-lg p-4 text-sm text-slate-700">
+        <strong>Patrón CRUD común (referencia para los seis catálogos):</strong>
+        <ul class="mt-2 space-y-1 list-disc list-inside">
+          <li><code class="bg-slate-200 px-1 rounded">Page_Load</code>: verifica <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code>; si es nulo redirige al login.</li>
+          <li>WebMethods estáticos: <code class="bg-slate-200 px-1 rounded">select</code>, <code class="bg-slate-200 px-1 rounded">guardar</code>, <code class="bg-slate-200 px-1 rounded">eliminar</code> (donde aplique).</li>
+          <li>Respuesta estándar: objeto <code class="bg-slate-200 px-1 rounded">EntityInterface</code> con campos <code class="bg-slate-200 px-1 rounded">datos</code>, <code class="bg-slate-200 px-1 rounded">error</code>, <code class="bg-slate-200 px-1 rounded">numeroError</code>.</li>
+          <li>La Facade es el único punto de entrada de negocio desde la UI.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/catalogociudades/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2">Pantalla de gestión de estados y municipios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/catalogoPuntosDeVenta/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2">Pantalla de gestión de puntos de venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/descuentos/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2">Pantalla de gestión de descuentos y su asignación a eventos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/patrocinadores/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2">Pantalla de gestión de patrocinadores con carga de imagen.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/preguntasfrecuentes/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2">Pantalla de gestión de preguntas frecuentes por evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/promociones/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2">Pantalla de gestión de promociones y correos de acceso.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_estadosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de estado: <code>idu_estado</code>, <code>nom_estado</code>, <code>opc_activo</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_municipiosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de municipio: <code>idu_estado</code>, <code>idu_municipio</code>, <code>nom_municipio</code>, <code>nom_estado</code>, <code>opc_activo</code>, <code>longitud</code>, <code>latitud</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_puntosventaEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de punto de venta: <code>id_puntosVenta</code>, <code>descripcion</code>, <code>direccion</code>, <code>ulr_google</code>, <code>opc_activo</code>, <code>id_usuario</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_descuentosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de descuento: campos de id, nombre, tipo, valor, crédito, precio, relaciones evento/zona/sección/perfil.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_patrocinadoresEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de patrocinador: <code>id_patrocinador</code>, <code>des_patrocinador</code>, <code>des_imagen</code>, fechas inicio/fin, <code>opc_activo</code>, <code>id_usuario</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_preguntasFrecuentes_evento.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de FAQ: <code>id_tabla</code>, <code>evento_id</code>, <code>des_pregunta</code>, <code>des_respuesta</code>, <code>fec_registro</code>, <code>usuario_id</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_promocionesEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de promoción: nombre, descripción, canales, fechas/horas, tipo descuento, cantidades de boletos, contadores de uso, relaciones evento/zona/sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_estadosEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Contenedor de respuesta: <code>datos</code>, <code>error</code>, <code>numeroError</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_municipiosEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Idem para municipios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_descuentosEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Idem para descuentos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_patrocinadoresEntityinterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Idem para patrocinadores.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_preguntasFrecuentesEventoEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Idem para FAQ.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_promocionesEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Idem para promociones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_estadosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de estados y municipios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_puntosventaBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de puntos de venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_descuentosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de descuentos y relaciones ctl_descuentos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_patrocinadoresBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de patrocinadores.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_preguntasFrecuentesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de FAQ.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_promocionesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de promociones y relaciones ctl_promociones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2">Punto de entrada público único. Expone todos los métodos de catálogo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_estadosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso MySQL para estados y municipios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_puntosventaDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso MySQL para puntos de venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_descuentoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso MySQL para descuentos y relaciones ctl_descuentos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_patrocinadoresDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso MySQL para patrocinadores.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_preguntasFrecuenteDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso MySQL para FAQ (clase <code>cat_preguntas_FrecuenteDAL</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_promocionesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso MySQL para promociones y relaciones ctl_promociones.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Patrón CRUD general (select / guardar / eliminar)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JavaScript)
+  │  PageMethod / $.ajax → [WebMethod] en vista.aspx.cs
+  ▼
+[UI] WebMethod estático
+  │  verifica Session["datosUsuario"] (para guardar/eliminar)
+  │  instancia new Facade()
+  ▼
+[BO Facade] método público
+  │  instancia new {Catalogo}BO()
+  ▼
+[BO interno] método internal
+  │  instancia new {Catalogo}DAL()
+  │  llama metodoDAL(params, ref _error, ref _numeroError)
+  │  valida DataSet con Utilerias_DataSetValido(_ds)
+  │  proyecta filas → List&lt;Entity&gt; via LINQ AsEnumerable().Select(...)
+  ▼
+[DAL] método
+  │  construye string "CALL sp_nombre(params)"
+  │  MySqlConnection + MySqlDataAdapter o ExecuteReader
+  ▼
+[MySQL] Stored Procedure
+  │  result set o ExecuteNonQuery
+  ▼
+[UI] empaqueta en EntityInterface {datos, error, numeroError}
+  │  JSON serializado por ASP.NET ScriptManager
+  ▼
+Navegador recibe respuesta y actualiza la vista</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Patrocinadores — flujo de guardado con imagen</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  imageData (base64 de la imagen), Entity.cat_patrocinadoresEntity
+  ▼
+[UI] patrocinadores_guardar(Entity, imageData, des_imagenPlantillasBD)
+  │  si imageData == "" → usa des_imagenPlantillasBD como ruta existente
+  │  si imageData != "" → construye nombre = "patrocinador{des_patrocinador}.jpg"
+  │                        rutaImgPlantilla = "imgPatrocinadores/{nombre}"
+  ▼
+[Facade] cat_patrocinadores_guardar(entity, id_usuario, rutaImg)
+  ▼
+[BO] cat_patrocinadores_guardarBO → [DAL] cat_patrocinadores_guardarDAL
+  │  CALL cat_patrocinadores_guardar(id, des_patrocinador, img, fecIni, fecFin, activo, id_usuario)
+  │  retorna id_patrocinador
+  ▼
+[UI] si imageData != "":
+  │  FileStream.Write(path + nombre)         ← directorio admin
+  │  FileStream.Write(pathWeb + nombre)      ← directorio web
+  │  FileStream.Write(pathWebWebhook + nombre) ← directorio webhook
+  ▼
+Navegador recibe ID del patrocinador guardado</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Descuentos / Promociones — guardado en dos pasos</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Paso 1: Guardar datos maestros del descuento/promoción
+  WebMethod descuentos_guardar / promociones_guardar
+  → Facade.cat_descuentos_guardar / cat_promociones_guardar
+  → DAL CALL cat_descuentos_guardar / cat_promociones_guardar
+  → retorna id_descuento / id_promocion
+
+Paso 2: Asociar a evento+zona+sección (puede repetirse por zona)
+  WebMethod descuentos_evento_guardar / promociones_zonas_guardar
+  → Facade.ctl_descuentos_evento_guardar / ctl_promociones_zonas_guardar
+  → DAL CALL ctl_descuentos_evento_guardar / ctl_promociones_zonas_guardar_v2
+  → retorna id de la relación creada</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención: métodos BO/DAL propagan estado por <code class="bg-slate-200 px-1 rounded">ref string _error, ref int _numeroError</code>.
+        La <code class="bg-slate-200 px-1 rounded">Facade</code> es la única superficie <code class="bg-slate-200 px-1 rounded">public</code>;
+        los BO son <code class="bg-slate-200 px-1 rounded">internal</code>.
+      </p>
+
+      <!-- 4.1 Ciudades -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Catálogo de ciudades (estados y municipios)</h3>
+      <p class="mt-1 text-xs text-slate-500 font-mono">UI — Proyecto/Principal/catalogociudades/vista.aspx.cs</p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> verifica <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code>; si es nulo redirige al login. En <code class="bg-slate-200 px-1 rounded">!IsPostBack</code> no ejecuta inicialización adicional.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_estados_select() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">cat_estadosEntityInterface</code> con <code class="bg-slate-200 px-1 rounded">datos:List&lt;cat_estadosEntity&gt;</code>, <code class="bg-slate-200 px-1 rounded">error:string</code>, <code class="bg-slate-200 px-1 rounded">numeroError:int</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_estados_select()</code> → devuelve lista de todos los estados activos.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_municipios_select(int id_estado) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">id_estado</code> filtra municipios por estado.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">cat_municipiosEntityInterface</code> con <code class="bg-slate-200 px-1 rounded">datos:List&lt;cat_municipiosEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_municipios_select(id_estado)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_municipios_guardar(int idu_municipio, int idu_estado, string nom_municipio, int opc_activo, float longitud, float latitud) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> — id del municipio guardado (0 en error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> recupera <code class="bg-slate-200 px-1 rounded">usuario[0].id_usuario</code> de la sesión; llama <code class="bg-slate-200 px-1 rounded">Facade.cat_municipios_guardar(...)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efecto:</strong> si <code class="bg-slate-200 px-1 rounded">idu_municipio==0</code> inserta; si <code class="bg-slate-200 px-1 rounded">&gt;0</code> actualiza.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_municipios_eliminar(int idu_municipio) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (1=éxito, 0=error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> recupera <code class="bg-slate-200 px-1 rounded">id_usuario</code> de sesión; <code class="bg-slate-200 px-1 rounded">Facade.cat_municipios_eliminar(idu_municipio, id_usuario)</code>.</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">BO — cat_estadosBO</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Retorno</th><th class="px-4 py-2 font-semibold">Notas</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_estados_selectBO(ref _error, ref _numErr)</td><td class="px-4 py-2">List&lt;cat_estadosEntity&gt;</td><td class="px-4 py-2">Llama DAL, valida DS, proyecta <code>idu_estado</code>, <code>nom_estado</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_selectBO(int id_estado, ref...)</td><td class="px-4 py-2">List&lt;cat_municipiosEntity&gt;</td><td class="px-4 py-2">Proyecta <code>idu_estado</code>, <code>idu_municipio</code>, <code>nom_municipio</code>, <code>nom_estado</code>, <code>longitud</code>, <code>latitud</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_guardarBO(idu_mun, idu_est, id_usr, nom, activo, lon, lat, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Delega directamente al DAL sin transformación.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_eliminarBO(idu_municipio, id_usuario, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Delega al DAL.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">DAL — cat_estadosDAL</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SQL</th><th class="px-4 py-2 font-semibold">Patrón</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_estados_selectDAL(ref...)</td><td class="px-4 py-2 font-mono">CALL cat_estados_select()</td><td class="px-4 py-2">DataAdapter + DataSet</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_selectDAL(int p_idu_estado, ref...)</td><td class="px-4 py-2 font-mono">CALL cat_municipios_select({p_idu_estado})</td><td class="px-4 py-2">DataAdapter + DataSet</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_guardarDAL(idu_mun, idu_est, id_usr, nom, activo, lon, lat, ref...)</td><td class="px-4 py-2 font-mono">CALL cat_municipio_guardar(...)</td><td class="px-4 py-2">ExecuteReader → reader.GetInt32(0)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_eliminarDAL(idu_mun, id_usr, ref...)</td><td class="px-4 py-2 font-mono">CALL cat_municipios_eliminar({idu_mun},{id_usr})</td><td class="px-4 py-2">ExecuteNonQuery, retorna 1</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.2 Puntos de venta -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Puntos de venta</h3>
+      <p class="mt-1 text-xs text-slate-500 font-mono">UI — Proyecto/Principal/catalogoPuntosDeVenta/vista.aspx.cs</p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_puntosventa_select(int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> lista directa <code class="bg-slate-200 px-1 rounded">List&lt;cat_puntosventaEntity&gt;</code> (sin contenedor EntityInterface).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_puntosventa_select(id_evento)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_puntosventa_guardar(int id_puntosVenta, string descripcion, string direccion, string url_google, int opc_activo) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (id del PV guardado, 0 en error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> recupera <code class="bg-slate-200 px-1 rounded">id_usuario</code> de sesión; <code class="bg-slate-200 px-1 rounded">Facade.cat_puntosventa_guardar(...)</code>.</p>
+          <p class="mt-1 text-sm">La página también expone <code class="bg-slate-200 px-1 rounded">cat_estados_select</code> y <code class="bg-slate-200 px-1 rounded">cat_municipios_select</code> (mismo comportamiento que en catalogociudades).</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">BO — cat_puntosventaBO</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Retorno</th><th class="px-4 py-2 font-semibold">Proyección</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_puntosventa_selectBO(int id_puntosVenta, ref...)</td><td class="px-4 py-2">List&lt;cat_puntosventaEntity&gt;</td><td class="px-4 py-2"><code>id_puntosVenta</code>, <code>descripcion</code>, <code>ulr_google</code>, <code>opc_activo</code>, <code>direccion</code></td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_puntosventa_guardarBO(id, desc, dir, url, activo, id_usr, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Delega al DAL</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">DAL — cat_puntosventaDAL</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SQL</th><th class="px-4 py-2 font-semibold">Patrón</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_puntosventa_selectDAL(int id_puntosVenta, ref...)</td><td class="px-4 py-2 font-mono">CALL cat_puntosventa_select({id_puntosVenta})</td><td class="px-4 py-2">DataAdapter + DataSet</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_puntosventa_guardarDAL(id, desc, dir, url, activo, id_usr, ref...)</td><td class="px-4 py-2 font-mono">CALL cat_puntosventa_guardar({id},'{desc}','{dir}','{url}',{activo},{id_usr})</td><td class="px-4 py-2">ExecuteReader → reader.GetInt32(0)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.3 Descuentos -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Descuentos</h3>
+      <p class="mt-1 text-xs text-slate-500 font-mono">UI — Proyecto/Principal/descuentos/vista.aspx.cs</p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuentos_select(int id_evento, int id_temporada, int id_descuento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">cat_descuentosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_descuentos_select(id_evento, id_temporada, id_descuento)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuentos_guardar(List&lt;cat_descuentosEntity&gt; descuento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_descuentos_guardar(descuento, usuario[0].id_usuario)</code>. El primer elemento de la lista es el que se persiste; la lista permite extensibilidad.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuentos_evento_guardar(int id_descuento, int id_evento, int id_zona, int id_seccion, int precio, int opc_activo) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_descuentos_evento_guardar(...)</code>. Asocia el descuento a un evento+zona+sección con un precio específico.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuentos_eliminar(int id_descuento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_descuentos_eliminar(id_descuento, usuario[0].id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuentos_eventoZona_selectBO(int id_descuento, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_descuentos_eventoZona_select(id_descuento, id_evento)</code> — retorna zonas asociadas al descuento en el evento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuentos_eventoSeccion_select(int id_descuento, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_descuentos_eventoSeccion_select(...)</code> — retorna secciones con precio asociado al descuento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">descuento_perfiles_select(int id_descuento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_descuento_perfiles_select(id_descuento)</code> — perfiles de usuario que pueden usar el descuento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf(int id_evento, int id_temporada, int id_descuento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> consulta directa a <code class="bg-slate-200 px-1 rounded">cat_descuentosDAL.cat_descuentos_selectDAL</code>; si el DS es válido, guarda en sesión <code class="bg-slate-200 px-1 rounded">DSImpresion</code>, <code class="bg-slate-200 px-1 rounded">Nombre_archivo</code> y <code class="bg-slate-200 px-1 rounded">Ruta</code> (<code class="bg-slate-200 px-1 rounded">~/Principal/Reportes/ListadoDescuentos.rpt</code>) para que Crystal Reports lo renderice. Retorna 1 si hay datos.</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">BO — cat_descuentosBO</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Retorno</th><th class="px-4 py-2 font-semibold">Notas</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_descuentos_selectBO(id_evento, id_temporada, id_desc, ref...)</td><td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;</td><td class="px-4 py-2">Proyecta id, nombre, tipo, valor, crédito.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_evento_selectBO(id_desc, ref...)</td><td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;</td><td class="px-4 py-2">Proyecta id_descuento, id_evento, precio_descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_descuentos_guardarBO(List&lt;descuento&gt;, id_usr, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Pasa lista al DAL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_zonas_guardarBO(id_desc, id_evt, des_zona, des_secciones, valida, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Asocia zonas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_eventoZona_selectBO(id_desc, id_evt, ref...)</td><td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;</td><td class="px-4 py-2">Proyecta id_evento, id_zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_eventoSeccion_selectBO(id_desc, id_evt, ref...)</td><td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;</td><td class="px-4 py-2">Proyecta id_evento, id_zona, id_seccion, precio_descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_descuentos_eliminarBO(id_desc, id_usr, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Retorna 0 fijo (efecto real en DAL).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuento_perfiles_selectBO(id_desc, ref...)</td><td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;</td><td class="px-4 py-2">Proyecta id_perfil.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_evento_guardarBO(id_desc, id_evt, id_zona, id_sec, precio, activo, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Crea o actualiza relación descuento-evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_evento_taquillaBO(id_evt, id_zona, id_sec, ref...)</td><td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;</td><td class="px-4 py-2">Descuentos aplicables en taquilla para evento+zona+sección.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">DAL — cat_descuentosDAL</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SQL</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">cat_descuentos_selectDAL(id_evt, id_tmp, id_desc, ref...)</td><td class="px-4 py-2">CALL cat_descuentos_select({id_evento},{id_temporada},{id_descuento})</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuentos_evento_selectDAL(id_desc, ref...)</td><td class="px-4 py-2">CALL ctl_descuentos_evento_select({id_descuento})</td></tr>
+            <tr><td class="px-4 py-2">cat_descuentos_guardarDAL(List&lt;descuento&gt;, id_usr, ref...)</td><td class="px-4 py-2">CALL cat_descuentos_guardar({id},{nom},...)</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuentos_zonas_guardarDAL(id_desc, id_evt, des_zonas, des_secciones, valida, ref...)</td><td class="px-4 py-2">CALL ctl_descuentos_zonas_guardar(...)</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuentos_eventoZona_selectDAL(id_desc, id_evt, ref...)</td><td class="px-4 py-2">CALL ctl_descuentos_eventoZona_select({id_desc},{id_evt})</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuentos_eventoSeccion_selectDAL(id_desc, id_evt, ref...)</td><td class="px-4 py-2">CALL ctl_descuentos_eventoSeccion_select({id_desc},{id_evt})</td></tr>
+            <tr><td class="px-4 py-2">cat_descuentos_eliminarDAL(id_desc, id_usr, ref...)</td><td class="px-4 py-2">CALL cat_descuentos_eliminar({id_desc},{id_usr})</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuento_perfiles_selectDAL(id_desc, ref...)</td><td class="px-4 py-2">CALL ctl_descuento_perfiles_select({id_descuento})</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuentos_evento_guardarDAL(id_desc, id_evt, id_zona, id_sec, precio, activo, ref...)</td><td class="px-4 py-2">CALL ctl_descuentos_evento_guardar({...})</td></tr>
+            <tr><td class="px-4 py-2">ctl_descuentos_evento_taquillaDAL(id_evt, id_zonas, id_sec, ref...)</td><td class="px-4 py-2">CALL ctl_descuentos_evento_taquilla({id_evt},{id_zonas},{id_sec})</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.4 Patrocinadores -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Patrocinadores</h3>
+      <p class="mt-1 text-xs text-slate-500 font-mono">UI — Proyecto/Principal/patrocinadores/vista.aspx.cs</p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">patrocinadores_select(int id_patrocinador) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_patrocinadores_select(id_patrocinador)</code>. Si <code class="bg-slate-200 px-1 rounded">id_patrocinador==0</code> el SP devuelve todos los registros.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">patrocinadores_guardar(cat_patrocinadoresEntity patrocinador, string imageData, string des_imagenPlantillasBD) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">patrocinador</code> (campos del registro), <code class="bg-slate-200 px-1 rounded">imageData</code> (imagen en base64 o cadena vacía si no cambia), <code class="bg-slate-200 px-1 rounded">des_imagenPlantillasBD</code> (ruta actual en BD si no se actualiza imagen).</p>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (id del patrocinador guardado).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Si <code class="bg-slate-200 px-1 rounded">imageData == ""</code> → <code class="bg-slate-200 px-1 rounded">rutaImgPlantilla = des_imagenPlantillasBD</code>.</li>
+            <li>Si <code class="bg-slate-200 px-1 rounded">imageData != ""</code> → construye nombre <code class="bg-slate-200 px-1 rounded">"patrocinador{des_patrocinador}.jpg"</code> y arma rutas para <code class="bg-slate-200 px-1 rounded">path</code>, <code class="bg-slate-200 px-1 rounded">pathWeb</code>, <code class="bg-slate-200 px-1 rounded">pathWebWebhook</code>.</li>
+            <li><code class="bg-slate-200 px-1 rounded">Facade.cat_patrocinadores_guardar(patrocinador, id_usuario, rutaImgPlantilla)</code> → obtiene ID.</li>
+            <li>Si <code class="bg-slate-200 px-1 rounded">imageData != ""</code>: escribe el archivo en tres ubicaciones de disco mediante <code class="bg-slate-200 px-1 rounded">FileStream</code>/<code class="bg-slate-200 px-1 rounded">BinaryWriter</code> con <code class="bg-slate-200 px-1 rounded">Convert.FromBase64String(imageData)</code>.</li>
+            <li>Retorna el ID.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> persiste el registro en BD y guarda el archivo de imagen en tres directorios del servidor.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">patrocinadores_selectActivos() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_patrocinadores_selectActivos()</code> — retorna solo patrocinadores con <code class="bg-slate-200 px-1 rounded">opc_activo=1</code>.</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">BO — cat_patrocinadoresBO</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Retorno</th><th class="px-4 py-2 font-semibold">Proyección</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_patrocinadores_selectBO(int id_patrocinador, ref...)</td><td class="px-4 py-2">List&lt;cat_patrocinadoresEntity&gt;</td><td class="px-4 py-2">id, des_patrocinador, des_imagen, fechaInicioString, fechaFinString, opc_activo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_patrocinadores_guardarBO(entity, id_usr, img, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Convierte fechas con <code>Convert.ToDateTime(fechaInicioString/fechaFinString)</code> en el DAL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_patrocinadores_selectGeneralBO(ref...)</td><td class="px-4 py-2">List&lt;cat_patrocinadoresEntity&gt;</td><td class="px-4 py-2">Mismo mapeo; consulta solo activos via SP distinto.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">DAL — cat_patrocinadoresDAL</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SQL</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">cat_patrocinadores_selectDAL(int id_patrocinador, ref...)</td><td class="px-4 py-2">CALL cat_patrocinadores_select({id_patrocinador})</td></tr>
+            <tr><td class="px-4 py-2">cat_patrocinadores_guardarDAL(entity, id_usr, img, ref...)</td><td class="px-4 py-2">CALL cat_patrocinadores_guardar({id},'{des}','{img}','{fecIni}','{fecFin}',{activo},{id_usr})</td></tr>
+            <tr><td class="px-4 py-2">cat_patrocinadores_selectGeneralDAL(ref...)</td><td class="px-4 py-2">CALL cat_patrocinadores_selectActivos()</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.5 FAQ -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Preguntas frecuentes (FAQ)</h3>
+      <p class="mt-1 text-xs text-slate-500 font-mono">UI — Proyecto/Principal/preguntasfrecuentes/vista.aspx.cs</p>
+      <p class="mt-2 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        <code class="bg-slate-200 px-1 rounded">Page_Load</code> está vacío (no verifica sesión). La verificación ocurre en los WebMethods al recuperar <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code> para guardar.
+      </p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_preguntas_frecuentes_guardar(string des_pregunta, string des_respuesta, int evento_id, int valor) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">des_pregunta</code>, <code class="bg-slate-200 px-1 rounded">des_respuesta</code> (texto libre), <code class="bg-slate-200 px-1 rounded">evento_id</code> (evento asociado), <code class="bg-slate-200 px-1 rounded">valor</code> (identificador de operación, p.ej. 1=insertar, otro=eliminar según lógica del SP).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (id de la fila guardada, 0 en error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> recupera <code class="bg-slate-200 px-1 rounded">id_usuario</code> de sesión; <code class="bg-slate-200 px-1 rounded">Facade.cat_preguntas_frecuentes_guardar(des_pregunta, des_respuesta, evento_id, valor, id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_preguntas_frecuentes_select(int evento_id) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_PreguntasFrecuentes_evento_select(evento_id)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select(int id_usuariosistema, int id_evento, string nomEvento, int id_temporada, int id_promotor) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.eventos_funciones_select(1, 0, "", 0, id_promotor, 0)</code> (lista de eventos para el selector de la pantalla).</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">BO — cat_preguntasFrecuentesBO</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Retorno</th><th class="px-4 py-2 font-semibold">Notas</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_preguntas_Frecuentes_guardarBO(des_preg, des_resp, evento_id, valor, id_usr, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Delega al DAL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_PreguntasFrecuentes_evento_selectBO(int evento_id, ref...)</td><td class="px-4 py-2">List&lt;cat_preguntasFrecuentes_evento&gt;</td><td class="px-4 py-2">Proyecta evento_id, des_Pregunta, des_respuesta.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">DAL — cat_preguntas_FrecuenteDAL</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SQL</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">cat_preguntas_frecuentes_guardarDAL(des_preg, des_resp, evento_id, valor, id_usr, ref...)</td><td class="px-4 py-2">CALL cat_preguntasFrecuente_guardar({evento_id},{id_usr},'{des_pregunta}','{des_respuesta}',{valor})</td></tr>
+            <tr><td class="px-4 py-2">cat_PreguntasFrecuentes_evento_selectDAl(int evento_id, ref...)</td><td class="px-4 py-2">CALL cat_preguntasFrecuentes_evento_select({evento_id})</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.6 Promociones -->
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.6 Promociones</h3>
+      <p class="mt-1 text-xs text-slate-500 font-mono">UI — Proyecto/Principal/promociones/vista.aspx.cs</p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_select(int id_evento, int id_temporada, int id_promocion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_promociones_select(id_evento, id_temporada, id_promocion)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_guardar(List&lt;cat_promocionesEntity&gt; promociones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (id_promocion generado/actualizado).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> recupera <code class="bg-slate-200 px-1 rounded">id_usuario</code> de sesión; <code class="bg-slate-200 px-1 rounded">Facade.cat_promociones_guardar(promociones, id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_zonas_guardar(int id_promocion, int id_evento, int des_zona, int des_secciones, int valida, int valor_descuentoGuardar) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_promociones_zonas_guardar(...)</code>. Asocia la promoción a una zona/sección del evento con su precio promocional.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_eliminar(int id_promocion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_promociones_eliminar(id_promocion, id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_evento_selectBO(int id_promocion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_promociones_evento_select(id_promocion)</code> — eventos donde está activa la promoción.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_eventoSeccion_select(int id_promocion, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_promociones_eventoSeccion_select(id_promocion, id_evento)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">promociones_eventoZona_selectBO(int id_promocion, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_promociones_eventoZona_select(id_promocion, id_evento)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf(int id_evento, int id_temporada, int id_promocion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> consulta directa a <code class="bg-slate-200 px-1 rounded">cat_promocionesDAL</code>; si DS válido, guarda en sesión <code class="bg-slate-200 px-1 rounded">DSImpresion</code> y <code class="bg-slate-200 px-1 rounded">Ruta</code> (<code class="bg-slate-200 px-1 rounded">~/Principal/Reportes/ListadoPromociones.rpt</code>). Retorna 1 si hay datos.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_promociones_correos_guardar(List&lt;ctl_promocionUsuarioXcorrreo&gt; lis_coreos, int id_promocion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> recupera <code class="bg-slate-200 px-1 rounded">id_usuario</code> de sesión; <code class="bg-slate-200 px-1 rounded">Facade.ctl_promociones_correos_guardar(lis_coreos, id_promocion, id_usuario)</code>. Guarda los correos autorizados para usar la promoción en modo "lista blanca".</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">BO — cat_promocionesBO</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Retorno</th><th class="px-4 py-2 font-semibold">Notas</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_promociones_selectBO(id_evt, id_tmp, id_promo, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Proyecta todos los campos de <code>cat_promocionesEntity</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_evento_selectBO(id_promo, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Proyecta id_promocion, id_evento, precio_promocion, id_zona, id_seccion.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_promociones_guardarBO(List, id_usr, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Serializa fechas como <code>"yyyy/MM/dd H:mm:ss"</code> en el DAL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_zonas_guardarBO(id_promo, id_evt, zona, sec, valida, valor, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Asocia zona/sección con precio promocional.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_correos_guardarBO(lis_coreos, id_promo, id_usr)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Delega al DAL (sin ref _error).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_eventoZona_selectBO(id_promo, id_evt, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Proyecta id_evento, id_zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_eventoSeccion_selectBO(id_promo, id_evt, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Proyecta id_evento, id_zona, id_seccion, precio_promocion.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_evento_taquillaBO(id_evt, id_zona, id_sec, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Promociones aplicables en taquilla para evento+zona+sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">promociones_por_evento_SelectBO(int id_evento, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Todas las promociones del evento; nota: <code>valor_descuento</code> viene como <code>Int64</code> y se convierte con <code>Convert.ToInt32</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_evento_enLineaBO(id_evt, id_zona, id_sec, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Promociones aplicables en línea para evento+zona+sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_evento_enLinea_x_nombreBO(id_evt, nom_promo, correo, ref...)</td><td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;</td><td class="px-4 py-2">Busca promoción por nombre y correo (modo lista blanca).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_por_usuarioWeb_selectBO(id_usr, id_evt, id_promo, ref...)</td><td class="px-4 py-2">List&lt;ctl_usuarioWeb_promocionesEntity&gt;</td><td class="px-4 py-2">Uso de la promoción por usuario web: id_venta, num_asientos, opc_activo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_promociones_eliminarBO(id_promo, id_usr, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Retorna 0 fijo (efecto real en DAL).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_zonas_guardar_v2BO(id_promo, id_evt, zona, sec, valida, precio, ref...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Versión alternativa del guardado de zonas; llama <code>ctl_promociones_zonas_guardar_v2DAL</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">DAL — cat_promocionesDAL</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SQL</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">cat_promociones_selectDAL(id_evt, id_tmp, id_promo, ref...)</td><td class="px-4 py-2">CALL cat_promociones_select({id_evento},{id_temporada},{id_promociones})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_evento_selectDAL(id_promo, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_evento_select({id_promociones})</td></tr>
+            <tr><td class="px-4 py-2">cat_promociones_guardarDAL(List, id_usr, ref...)</td><td class="px-4 py-2">CALL cat_promociones_guardar({id},{nom},{des},{taquilla},{linea},{fec_ini},{hora_ini},{fec_fin},{hora_fin},{tipo},{valor},{cant},{cobrar},{utilizada},{utilizada_cli},{usr},{cant_x_usr},{valida_usr})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_zonas_guardarDAL(id_promo, id_evt, zona, sec, valida, valor, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_zonas_guardar_v2({id_promo},{id_evt},'{zona}','{sec}',{valida},{valor})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_eventoZona_selectDAL(id_promo, id_evt, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_eventoZona_select({id_promo},{id_evt})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_eventoSeccion_selectDAL(id_promo, id_evt, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_eventoSeccion_select({id_promo},{id_evt})</td></tr>
+            <tr><td class="px-4 py-2">cat_promociones_eliminarDAL(id_promo, id_usr, ref...)</td><td class="px-4 py-2">CALL cat_promociones_eliminar({id_promo},{id_usr})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_evento_taquillaDAL(id_evt, id_zona, id_sec, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_evento_taquilla_v2({id_evt},{id_zona},{id_sec})</td></tr>
+            <tr><td class="px-4 py-2">promociones_por_evento_SelectDAL(int id_evento, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_por_evento_taquilla({id_evento})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_evento_enLineaDAL(id_evt, id_zona, id_sec, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_evento_enLinea({id_evt},{id_zona},{id_sec})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_evento_enLinea_x_nombreDAL(id_evt, nom, correo, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_evento_enLinea_x_nombre({id_evt},'{nom}','{correo}')</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_por_usuarioWeb_selectDAL(id_usr, id_evt, id_promo, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_por_usuarioWeb_select({id_usr},{id_evt},{id_promo})</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_correos_guardarDAL(List&lt;ctl_promocionUsuarioXcorrreo&gt;, id_promo, id_usr)</td><td class="px-4 py-2">CALL ctl_promociones_correos_guardar({id_promo},'{correo}',{id_usr},{opc}) por cada correo, en transacción MySQL</td></tr>
+            <tr><td class="px-4 py-2">ctl_promociones_zonas_guardar_v2DAL(id_promo, id_evt, zona, sec, valida, precio, ref...)</td><td class="px-4 py-2">CALL ctl_promociones_zonas_guardar_v2({id_promo},{id_evt},{zona},{sec},{precio},{valida})</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidades Entity</h3>
+      <div class="mt-3 grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">cat_estadosEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">idu_estado:int · nom_estado:string · opc_activo:int</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">cat_municipiosEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">idu_estado:int · idu_municipio:int · nom_municipio:string · nom_estado:string · opc_activo:int · longitud:double · latitud:double</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">cat_puntosventaEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id_puntosVenta:int · descripcion:string · direccion:string · ulr_google:string (typo en el campo url) · opc_activo:int · id_usuario:int</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">cat_descuentosEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id_descuento:int · nom_descuento:string · id_tipoDescuento:int · valor_descuento:int · opc_activo:int · opc_credito:int · precio:int · id_evento:int · id_zona:int · des_zonas:string · id_seccion:int · id_perfil:int · des_perfiles:string</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">cat_patrocinadoresEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id_patrocinador:int · des_patrocinador:string · des_imagen:string (ruta relativa) · fechaInicio:DateTime · fechaFin:DateTime · opc_activo:int · id_usuario:int · fechaInicioString:string · fechaFinString:string</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">cat_preguntasFrecuentes_evento</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id_tabla:int · evento_id:int · des_pregunta:string · des_respuesta:string · fec_registro:DateTime · usuario_id:int</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5 md:col-span-2">
+          <h4 class="font-semibold text-slate-800">cat_promocionesEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id_promocion:int · nom_promocion:string · des_promocion:string · opc_taquilla:int (1=disponible en taquilla) · opc_linea:int (1=disponible en línea) · fec_inicio:DateTime · fec_inicioString:string · hora_inicio:string · fec_fin:DateTime · fec_finString:string · hora_fin:string · id_tipoDescuento:int · valor_descuento:int · cant_boletos:int · cant_boletos_cobrar:int · num_utilizada:int · num_utilizada_cliente:int · id_evento:int · id_zona:int · des_zonas:string · id_seccion:int · Cant_boletos_X_usuario:Int64 · opc_validaUsuario:int</p>
+        </div>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Stored Procedures referenciados</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL cat_estados_select()</td><td class="px-4 py-2">Todos los estados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_municipios_select(@idu_estado)</td><td class="px-4 py-2">Municipios del estado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_municipio_guardar(@idu_municipio, @idu_estado, @id_usuario, @nom_municipio, @opc_activo, @longitud, @latitud)</td><td class="px-4 py-2">Insert/update municipio; retorna <code>idu_municipio</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_municipios_eliminar(@idu_municipio, @id_usuario)</td><td class="px-4 py-2">Eliminación de municipio.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_puntosventa_select(@id_puntosVenta)</td><td class="px-4 py-2">Lista de PV; si 0 retorna todos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_puntosventa_guardar(@id_puntosVenta, @descripcion, @direccion, @url_google, @opc_activo, @id_usuario)</td><td class="px-4 py-2">Insert/update PV.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_descuentos_select(@id_evento, @id_temporada, @id_descuento)</td><td class="px-4 py-2">Lista de descuentos filtrada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_descuentos_guardar(@id_descuento, @nom_descuento, @id_tipoDescuento, @valor_descuento, @id_usuario, @des_perfiles, @opc_credito)</td><td class="px-4 py-2">Insert/update descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_descuentos_eliminar(@id_descuento, @id_usuario)</td><td class="px-4 py-2">Eliminación de descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuentos_evento_guardar(@id_descuento, @id_evento, @id_zona, @id_seccion, @precio, @opc_activo)</td><td class="px-4 py-2">Asocia descuento a evento+zona+sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuentos_evento_select(@id_descuento)</td><td class="px-4 py-2">Eventos donde aplica el descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuentos_eventoZona_select(@id_descuento, @id_evento)</td><td class="px-4 py-2">Zonas del evento asociadas al descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuentos_eventoSeccion_select(@id_descuento, @id_evento)</td><td class="px-4 py-2">Secciones del evento con precio por descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuento_perfiles_select(@id_descuento)</td><td class="px-4 py-2">Perfiles de usuario que pueden usar el descuento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuentos_evento_taquilla(@id_evento, @id_zona, @id_seccion)</td><td class="px-4 py-2">Descuentos aplicables en taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_descuentos_zonas_guardar(@id_descuento, @id_evento, @des_zonas, @des_secciones, @valida)</td><td class="px-4 py-2">Asocia zonas/secciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_patrocinadores_select(@id_patrocinador)</td><td class="px-4 py-2">Patrón por ID (0=todos).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_patrocinadores_guardar(@id_patrocinador, @des_patrocinador, @img, @fechaInicio, @fechaFin, @opc_activo, @id_usuario)</td><td class="px-4 py-2">Insert/update patrocinador.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_patrocinadores_selectActivos()</td><td class="px-4 py-2">Solo patrocinadores activos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_preguntasFrecuente_guardar(@evento_id, @id_usuario, @des_pregunta, @des_respuesta, @valor)</td><td class="px-4 py-2">Insert/delete de FAQ.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_preguntasFrecuentes_evento_select(@evento_id)</td><td class="px-4 py-2">FAQ del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_promociones_select(@id_evento, @id_temporada, @id_promociones)</td><td class="px-4 py-2">Lista de promociones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_promociones_guardar(...)</td><td class="px-4 py-2">Insert/update promoción (18 parámetros).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_promociones_eliminar(@id_promocion, @id_usuario)</td><td class="px-4 py-2">Eliminación de promoción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_evento_select(@id_promociones)</td><td class="px-4 py-2">Eventos de la promoción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_eventoZona_select(@id_promo, @id_evento)</td><td class="px-4 py-2">Zonas de la promoción en el evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_eventoSeccion_select(@id_promo, @id_evento)</td><td class="px-4 py-2">Secciones de la promoción en el evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_zonas_guardar_v2(@id_promo, @id_evento, @zona, @sec, @valida, @precio)</td><td class="px-4 py-2">Asocia zona/sección a la promoción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_evento_taquilla_v2(@id_evento, @id_zona, @id_seccion)</td><td class="px-4 py-2">Promociones de taquilla activas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_por_evento_taquilla(@id_evento)</td><td class="px-4 py-2">Todas las promociones del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_evento_enLinea(@id_evento, @id_zona, @id_seccion)</td><td class="px-4 py-2">Promociones en línea activas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_evento_enLinea_x_nombre(@id_evento, @nom_promocion, @correo)</td><td class="px-4 py-2">Busca promoción por nombre y correo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_por_usuarioWeb_select(@id_usuario, @id_evento, @id_promocion)</td><td class="px-4 py-2">Uso de la promoción por usuario web.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_promociones_correos_guardar(@id_promo, @correo, @id_usuario, @opc)</td><td class="px-4 py-2">Registra correos autorizados; <code>opc=1</code> en el primero (inicio de lote).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Catálogo</th>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2">Ciudades</td><td class="px-4 py-2"><code>id_estado</code> no existe</td><td class="px-4 py-2">El SP devuelve DataSet vacío; BO retorna lista vacía.</td></tr>
+            <tr><td class="px-4 py-2">Ciudades</td><td class="px-4 py-2"><code>idu_municipio==0</code></td><td class="px-4 py-2">SP hace INSERT y retorna nuevo id.</td></tr>
+            <tr><td class="px-4 py-2">Puntos de venta</td><td class="px-4 py-2"><code>id_puntosVenta==0</code></td><td class="px-4 py-2">SP hace INSERT y retorna nuevo id.</td></tr>
+            <tr><td class="px-4 py-2">Patrocinadores</td><td class="px-4 py-2"><code>imageData == ""</code></td><td class="px-4 py-2">No se escribe ningún archivo; se conserva la ruta que ya está en BD (<code>des_imagenPlantillasBD</code>).</td></tr>
+            <tr><td class="px-4 py-2">Patrocinadores</td><td class="px-4 py-2"><code>id_patrocinador==0</code> en select</td><td class="px-4 py-2">SP retorna todos los registros.</td></tr>
+            <tr><td class="px-4 py-2">Descuentos</td><td class="px-4 py-2"><code>id_descuento==0</code> en select</td><td class="px-4 py-2">SP retorna todos los descuentos del evento/temporada.</td></tr>
+            <tr><td class="px-4 py-2">Descuentos</td><td class="px-4 py-2">Sin perfiles asignados</td><td class="px-4 py-2"><code>ctl_descuento_perfiles_select</code> retorna lista vacía; no bloquea la operación.</td></tr>
+            <tr><td class="px-4 py-2">Promociones</td><td class="px-4 py-2"><code>id_evento==0</code> en select</td><td class="px-4 py-2">El SP toma 0 como "todos los eventos".</td></tr>
+            <tr><td class="px-4 py-2">Promociones</td><td class="px-4 py-2">Correos vacíos</td><td class="px-4 py-2"><code>ctl_promociones_correos_guardar</code> con lista vacía omite el bucle; la transacción hace commit sin insertar nada.</td></tr>
+            <tr><td class="px-4 py-2">Promociones</td><td class="px-4 py-2"><code>opc_validaUsuario==0</code></td><td class="px-4 py-2">La promoción no valida usuario específico; cualquier comprador puede usarla.</td></tr>
+            <tr><td class="px-4 py-2">FAQ</td><td class="px-4 py-2"><code>valor</code> distinto de 1</td><td class="px-4 py-2">La semántica depende del SP <code>cat_preguntasFrecuente_guardar</code>; se utiliza para distinguir insertar de eliminar.</td></tr>
+            <tr><td class="px-4 py-2">Todos</td><td class="px-4 py-2"><code>Session["datosUsuario"]</code> nulo en WebMethod de guardar/eliminar</td><td class="px-4 py-2"><code>NullReferenceException</code> no capturada; el WebMethod falla con error HTTP 500.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Eliminar puntos de venta:</strong> el DAL y BO de <code class="bg-slate-200 px-1 rounded">cat_puntosventa</code> no tienen método de eliminación; se puede agregar siguiendo el mismo patrón que <code class="bg-slate-200 px-1 rounded">cat_descuentos_eliminarDAL</code>.</li>
+        <li><strong>Verificación de sesión en FAQ:</strong> <code class="bg-slate-200 px-1 rounded">preguntasfrecuentes/vista.aspx.cs</code> tiene <code class="bg-slate-200 px-1 rounded">Page_Load</code> vacío; agregar la verificación estándar de <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code> para consistencia con los demás catálogos.</li>
+        <li><strong>Reporte de patrocinadores:</strong> la pantalla de patrocinadores no expone <code class="bg-slate-200 px-1 rounded">imprimir_pdf</code>; el patrón de descuentos y promociones puede replicarse.</li>
+        <li><strong>Geocodificación de municipios:</strong> <code class="bg-slate-200 px-1 rounded">cat_municipiosEntity</code> ya transporta <code class="bg-slate-200 px-1 rounded">longitud</code> y <code class="bg-slate-200 px-1 rounded">latitud</code>; pueden integrarse con mapas en la UI sin cambios en la capa de datos.</li>
+        <li><strong>Ampliación de campos de PV:</strong> agregar campos al SP <code class="bg-slate-200 px-1 rounded">cat_puntosventa_guardar</code>, a <code class="bg-slate-200 px-1 rounded">cat_puntosventaEntity</code> y al mapeo del BO en un paso coordinado.</li>
+        <li><strong>Transacción en correos de promoción:</strong> el método <code class="bg-slate-200 px-1 rounded">ctl_promociones_correos_guardarDAL</code> ya abre una transacción MySQL; si se requiere rollback ante fallo parcial, el bloque <code class="bg-slate-200 px-1 rounded">catch</code> debe llamar <code class="bg-slate-200 px-1 rounded">myTrans.Rollback()</code> en lugar de <code class="bg-slate-200 px-1 rounded">myTrans.Commit()</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Catálogos — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

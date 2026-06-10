@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Acreditación de Asistentes · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Acreditación de Asistentes</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Gestión de acreditaciones en el panel de administración de TicketStar: alta, consulta,
+        modificación, eliminación y exportación de credenciales de acceso asociadas a eventos
+        y promotores. Cada acreditación incluye código QR único y control de accesos.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">QRious (QR en cliente)</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Crystal Reports</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite crear y administrar <strong>acreditaciones</strong> que identifican a personas con acceso
+        especial a uno o más eventos (prensa, staff, promotores, etc.). Cada acreditación
+        contiene datos personales del titular, un <strong>código QR</strong> único y un límite de accesos
+        (o acceso ilimitado). El módulo además vincula cada acreditación a un <strong>promotor/equipo</strong>
+        y a los <strong>eventos</strong> concretos a los que puede ingresar.
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Listar las acreditaciones existentes, filtrables por evento.</li>
+        <li>Guiar la creación de una acreditación mediante un formulario en pasos (datos básicos, código QR, créditos de acceso, promotor).</li>
+        <li>Modificar una acreditación existente recargando sus datos en el formulario.</li>
+        <li>Eliminar una acreditación de forma lógica o física (delegado al SP).</li>
+        <li>Asociar eventos específicos de un promotor a la acreditación.</li>
+        <li>Exportar el listado a Excel o preparar un reporte PDF en Crystal Reports.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/Acreditacion/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Markup HTML: tabla de listado, formulario wizard en pasos, modal de eventos. Usa <code>SiteMenu.Master</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/Acreditacion/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code>, <code>btnExcel_Click</code> y todos los <code>[WebMethod]</code> que consume el JS.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/Acreditacion/js/vista1.1.js</td>
+              <td class="px-4 py-2">UI (JavaScript)</td>
+              <td class="px-4 py-2 font-sans">Lógica de cliente: llamadas AJAX, generación del QR en el navegador, construcción de tablas dinámicas. Archivo activo.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_acreditacionesEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO <code>cat_acreditacionesEntity</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/custom/cat_acreditacionesEntityInterface.cs</td>
+              <td class="px-4 py-2">Entity (interfaz)</td>
+              <td class="px-4 py-2 font-sans">Envoltorio de respuesta JSON: <code>datos</code>, <code>error</code>, <code>numeroError</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_acreditacionesBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de negocio: valida DataSet, mapea a entidad, delega al DAL.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_acreditacionesDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL mediante <code>CALL</code> a stored procedures.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Expone los métodos públicos del módulo (región <code>#region acreditaciones</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagrama de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Consulta de acreditaciones (carga inicial y filtro por evento)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Proyecto/Principal/Acreditacion/vista.aspx
+  ▼
+[UI] vista.Page_Load
+  │  Session["datosUsuario"] → si null → redirect login
+  │  (IsPostBack=false) → sin inicialización adicional
+  ▼
+[JS] $(document).ready → Acreditacion_select(0, 0, 0)
+                       → Equipos_select()
+                       → Evento_select(0)
+                       → Temporada_select()
+  │  AJAX POST → vista.aspx/acreditaciones_select
+  ▼
+[WebMethod] acreditaciones_select(id_evento, id_temporada, id_acreditaciones)
+  │  Facade.cat_acreditaciones_select(id_evento, id_temporada, id_acreditaciones)
+  ▼
+[BO] cat_acreditacionesBO.cat_acreditaciones_selectBO(...)
+  │  cat_acreditacionesDAL.cat_acreditaciones_selectDAL(...)
+  │  CALL cat_acreditaciones_select(id_evento, id_temporada, id_acreditaciones)
+  ▼
+[BD MySQL] SP: filtra cat_acreditaciones por evento/temporada/id
+  │  DataSet → BO mapea LINQ → List&lt;cat_acreditacionesEntity&gt;
+  ▼
+[WebMethod] devuelve cat_acreditacionesEntityInterface (JSON)
+  ▼
+[JS] generaTablaAcreditacion(datosLista) → tabla DataTables en #divTablaAcreditacion</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Creación / modificación de acreditación (wizard en pasos)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] click #btnAgregarAcreditacion → inicio()
+  │  muestra #DivAddAcreditacion, oculta #divMostrarAcreditacion
+  │  Paso 1 (Básico): txtNombre, txtApellidoP, txtApellidoM, txtDescripcion
+  │  click Next (paso 1→2):
+  │    si id_acreditaciones==0 → genera código QR aleatorio con crypto.getRandomValues()
+  │                             → GeneraQR(textQR) con librería QRious
+  │  Paso 2 (Código): visualiza QR, permite editar/regenerar
+  │  Paso 3 (Créditos): número de accesos o "ILIMITADO" si checkbox activo
+  │  click Next (paso 3→4): guardarAcreditacion()
+  │    AJAX POST → vista.aspx/acreditaciones_guardar
+  ▼
+[WebMethod] acreditaciones_guardar(List&lt;cat_acreditacionesEntity&gt;)
+  │  Session["datosUsuario"][0].id_usuario → id_usuario_registro
+  │  Facade.cat_acreditaciones_guardar(acreditaciones, id_usuario)
+  ▼
+[BO] cat_acreditaciones_guardarBO → DAL.cat_acreditaciones_guardarDAL
+  │  CALL cat_acreditaciones_guardar(id, apellidoP, apellidoM, nombre,
+  │                                   descripcion, codigo, num_accesos, id_usuario)
+  ▼
+[BD MySQL] INSERT o UPDATE → retorna id_acreditaciones generado
+  │  [WebMethod] retorna int (nuevo id)
+  ▼
+[JS] id_acreditaciones = data.d → avanza al Paso 4 (Promotores)
+  │  Paso 4: radio buttons de equipos (cargados al inicio por Equipos_select)
+  │    click radio promotor → llenarEventosAcreditacion(id_equipo)
+  │                         → Evento_select(id_equipo) → modal con checkboxes de eventos
+  │    click #btnGuardarEventosAcreditacion → lista de id_evento seleccionados
+  │    AJAX POST → vista.aspx/acreditaciones_evento_guardar
+  ▼
+[WebMethod] acreditaciones_evento_guardar(id_acreditaciones, id_equipo, des_evento)
+  │  des_evento = JSON array "[id1,id2,...]"
+  │  Facade.ctl_acreditaciones_evento_guardar(...)
+  ▼
+[BO] ctl_acreditaciones_evento_guardarBO → DAL.ctl_acreditaciones_evento_guardarDAL
+  │  CALL ctl_acreditaciones_evento_guardar(id_acreditaciones, id_equipo, des_evento)
+  ▼
+[BD MySQL] INSERT en tabla de relación acreditacion-evento
+  │  Paso 5 (Exito): muestra confirmación verde</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Modificación de acreditación existente</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] click .btnModificar en fila de tabla
+  │  lee id_acreditaciones de columna oculta (td:eq(6))
+  │  AJAX POST → vista.aspx/acreditaciones_select (id_acreditaciones específico)
+  ▼
+[WebMethod] acreditaciones_select(0, 0, id_acreditaciones)
+  │  retorna datos de esa acreditación
+  ▼
+[JS] muestra wizard, puebla campos con data.d.datos[0]
+  │  GeneraQR(des_codigo) → renderiza QR existente
+  │  si des_numero_accesos == 'ILIMITADO' → activa checkbox de ilimitado
+  │  flujo continúa igual que creación (Paso 3 → guardar)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Eliminación de acreditación</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] click .btnEliminar en fila de tabla
+  │  lee id_acreditaciones de columna oculta (td:eq(6))
+  │  AJAX POST → vista.aspx/cat_acreditaciones_eliminarBO
+  ▼
+[WebMethod] cat_acreditaciones_eliminarBO(id_acreditaciones)
+  │  Session["datosUsuario"][0].id_usuario → id_usuario
+  │  Facade.cat_acreditaciones_eliminar(id_acreditaciones, id_usuario)
+  ▼
+[BO] cat_acreditaciones_eliminarBO → DAL.cat_acreditaciones_eliminarDAL
+  │  CALL cat_acreditaciones_eliminar(id_acreditaciones, id_usuario)
+  ▼
+[BD MySQL] baja lógica o física de la acreditación
+  ▼
+[JS] modalMensaje(2, "Registro eliminado con éxito")
+  │  recarga tabla: Acreditacion_select(0, 0, 0)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Exportación</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] click #btnExcel → imprimirReporte()
+  │  redirige a /Principal/generaExcel/vista.aspx?imprimir=Acreditaciones
+
+[JS] click #btnpdf → AJAX POST → vista.aspx/imprimir_pdf
+  ▼
+[WebMethod] imprimir_pdf(id_evento, id_temporada, id_acreditaciones)
+  │  DAL.cat_acreditaciones_selectDAL(id_evento, id_temporada, id_acreditaciones)
+  │  si DataSet válido:
+  │    Session["Nombre_archivo"] = "Lista Acreditaciones"
+  │    Session["DSImpresion"] = DS
+  │    Session["Ruta"] = "~/Principal/Reportes/ListadoAcreditaciones.rpt"
+  │    retorna 1
+  ▼
+[JS] si data.d==1 → window.open('/Principal/vistaReportePDF/vista.aspx', '_blank')</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL propagan estado por
+        <code class="bg-slate-200 px-1 rounded">ref string _error, ref int _numeroError</code>.
+        La fachada <code class="bg-slate-200 px-1 rounded">Facade</code> es la única superficie
+        <code class="bg-slate-200 px-1 rounded">public</code> de negocio; BO/DAL son <code class="bg-slate-200 px-1 rounded">internal</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — <code class="text-sky-700">vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-200 px-1 rounded">Proyecto/Principal/Acreditacion/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">void</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Obtiene <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code>; si es null redirige a <code class="bg-slate-200 px-1 rounded">~/Cuentas/login/vista.aspx</code>.</li>
+            <li>Si hay sesión, reasigna la variable <code class="bg-slate-200 px-1 rounded">usuario</code> (doble lectura).</li>
+            <li>Si <code class="bg-slate-200 px-1 rounded">!IsPostBack</code>: bloque vacío (sin inicialización de controles).</li>
+            <li>Captura cualquier excepción con <code class="bg-slate-200 px-1 rounded">Mensaje(ex.Message)</code> (alerta JavaScript).</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> protege la página contra acceso sin sesión.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">btnExcel_Click(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">void</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code class="bg-slate-200 px-1 rounded">cat_acreditacionesDAL</code> directamente.</li>
+            <li>Llama <code class="bg-slate-200 px-1 rounded">cat_acreditaciones_selectDAL(0, 0, 0)</code> → <code class="bg-slate-200 px-1 rounded">DataSet</code> completo.</li>
+            <li>Llama <code class="bg-slate-200 px-1 rounded">Facade.Utilerias_ExportExcel(this, DS)</code> → escribe el Excel en la respuesta HTTP.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> descarga directa del Excel en el navegador.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">acreditaciones_select(int id_evento, int id_temporada, int id_acreditaciones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static cat_acreditacionesEntityInterface acreditaciones_select(int, int, int)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">id_evento</code> (0 = todos), <code class="bg-slate-200 px-1 rounded">id_temporada</code> (0 = todas), <code class="bg-slate-200 px-1 rounded">id_acreditaciones</code> (0 = todos; &gt;0 filtra uno específico).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">cat_acreditacionesEntityInterface</code> con <code class="bg-slate-200 px-1 rounded">datos:List&lt;cat_acreditacionesEntity&gt;</code>, <code class="bg-slate-200 px-1 rounded">error</code>, <code class="bg-slate-200 px-1 rounded">numeroError</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code> (verificación de sesión).</li>
+            <li><code class="bg-slate-200 px-1 rounded">Facade.cat_acreditaciones_select(id_evento, id_temporada, id_acreditaciones)</code>.</li>
+            <li>Empaqueta resultado en la interfaz de respuesta.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">acreditaciones_evento_select(int id_acreditaciones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static cat_acreditacionesEntityInterface acreditaciones_evento_select(int)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">id_acreditaciones</code> — ID de la acreditación a consultar.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">cat_acreditacionesEntityInterface</code> con eventos asociados a esa acreditación.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_acreditaciones_evento_select(id_acreditaciones)</code> → empaqueta.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">acreditaciones_guardar(List&lt;cat_acreditacionesEntity&gt; acreditaciones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static int acreditaciones_guardar(List&lt;cat_acreditacionesEntity&gt;)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> lista con un elemento que contiene todos los campos del formulario.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> — ID de la acreditación creada o actualizada (0 en error).</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"][0].id_usuario</code> para registrar el autor.</li>
+            <li><code class="bg-slate-200 px-1 rounded">Facade.cat_acreditaciones_guardar(acreditaciones, id_usuario)</code>.</li>
+            <li>Retorna el ID resultante del SP.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">acreditaciones_evento_guardar(int id_acreditaciones, int id_equipo, string des_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static int acreditaciones_evento_guardar(int, int, string)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">id_acreditaciones</code>, <code class="bg-slate-200 px-1 rounded">id_equipo</code> (promotor), <code class="bg-slate-200 px-1 rounded">des_evento</code> (JSON array de IDs: <code class="bg-slate-200 px-1 rounded">"[1,2,3]"</code>).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> — ID generado por el SP (0 en error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.ctl_acreditaciones_evento_guardar(id_acreditaciones, id_equipo, des_evento)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_acreditaciones_eliminarBO(int id_acreditaciones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static int cat_acreditaciones_eliminarBO(int)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">id_acreditaciones</code> — ID de la acreditación a eliminar.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> — 1 éxito, 0 error.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"][0].id_usuario</code>.</li>
+            <li><code class="bg-slate-200 px-1 rounded">Facade.cat_acreditaciones_eliminar(id_acreditaciones, id_usuario)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_promotor_select(int id_promotor) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static mae_eventosEntityInterface mae_eventos_promotor_select(int)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-200 px-1 rounded">id_promotor</code> (0 = todos los eventos; &gt;0 = eventos del promotor).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">mae_eventosEntityInterface</code> con lista de eventos.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.mae_eventos_promotor_select(id_promotor)</code> → empaqueta.</p>
+          <p class="mt-1 text-sm"><strong>Uso:</strong> puebla el <code class="bg-slate-200 px-1 rounded">&lt;select id="selectEvento"&gt;</code> en la vista principal y los checkboxes de eventos en el modal.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">temporadas_select() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static cat_temporadasEntityInterface temporadas_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">cat_temporadasEntityInterface</code> con todas las temporadas del sistema 1.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.cat_temporadas_select(1)</code> → empaqueta.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">equiposUsuarios_select() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static mae_equiposEntityInterface equiposUsuarios_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">mae_equiposEntityInterface</code> con los equipos/promotores del usuario logueado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-200 px-1 rounded">Facade.mae_equipos_usuarios_select(1, usuario[0].id_usuario)</code> → empaqueta.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf(int id_evento, int id_temporada, int id_acreditaciones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-200 px-1 rounded">public static int imprimir_pdf(int, int, int)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> — 1 si hay datos, 0 si el DataSet está vacío.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code class="bg-slate-200 px-1 rounded">cat_acreditacionesDAL</code> directamente.</li>
+            <li>Llama <code class="bg-slate-200 px-1 rounded">cat_acreditaciones_selectDAL(id_evento, id_temporada, id_acreditaciones)</code>.</li>
+            <li>Si <code class="bg-slate-200 px-1 rounded">Facade.Utilerias_DataSetValido(DS)</code> es verdadero: asigna <code class="bg-slate-200 px-1 rounded">Session["Nombre_archivo"]</code>, <code class="bg-slate-200 px-1 rounded">Session["DSImpresion"]</code>, <code class="bg-slate-200 px-1 rounded">Session["Ruta"]</code> y retorna 1.</li>
+            <li>Si DataSet inválido: retorna 0.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> deja el DataSet en sesión para que <code class="bg-slate-200 px-1 rounded">vistaReportePDF/vista.aspx</code> lo consuma.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa BO — <code class="text-sky-700">cat_acreditacionesBO</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_acreditaciones_selectBO(int id_evento, int id_temporada, int id_acreditaciones, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">List&lt;cat_acreditacionesEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code class="bg-slate-200 px-1 rounded">cat_acreditacionesDAL.cat_acreditaciones_selectDAL(...)</code> → <code class="bg-slate-200 px-1 rounded">DataSet</code>.</li>
+            <li>Valida con <code class="bg-slate-200 px-1 rounded">Utilerias.Utilerias_DataSetValido(_ds)</code>.</li>
+            <li>Si válido, proyecta con LINQ: <code class="bg-slate-200 px-1 rounded">id_acreditaciones, des_apellido_paterno, des_apellido_materno, des_Nombre, des_descripcion, des_codigo, des_numero_accesos</code>.</li>
+            <li>En excepción: <code class="bg-slate-200 px-1 rounded">_error = _ex.Message; _numeroError = 3</code>.</li>
+            <li>Retorna la lista (vacía si el DataSet no es válido).</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_acreditaciones_evento_selectBO(int id_acreditaciones, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">List&lt;cat_acreditacionesEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> igual al anterior; mapea <code class="bg-slate-200 px-1 rounded">id_acreditaciones, id_evento, nom_evento, id_equipo</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_acreditaciones_guardarBO(List&lt;cat_acreditacionesEntity&gt; acreditacion, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (ID retornado por el SP).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directo a <code class="bg-slate-200 px-1 rounded">cat_acreditacionesDAL.cat_acreditaciones_guardarDAL(...)</code> y retorna el resultado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_acreditaciones_eliminarBO(int id_acreditaciones, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (1 éxito, 0 error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code class="bg-slate-200 px-1 rounded">cat_acreditacionesDAL.cat_acreditaciones_eliminarDAL(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_acreditaciones_evento_guardarBO(int id_acreditaciones, int id_equipo, string des_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-200 px-1 rounded">int</code> (ID retornado por el SP).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code class="bg-slate-200 px-1 rounded">cat_acreditacionesDAL.ctl_acreditaciones_evento_guardarDAL(...)</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa Facade — métodos del módulo (región <code class="text-sky-700">acreditaciones</code>)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método Facade</th>
+              <th class="px-4 py-2 font-semibold">Delega a BO</th>
+              <th class="px-4 py-2 font-semibold">Firma simplificada</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_select</td>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_selectBO</td>
+              <td class="px-4 py-2">(int id_evento, int id_temporada, int id_acreditaciones, ref _error, ref _numErr) → List&lt;cat_acreditacionesEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_acreditaciones_evento_select</td>
+              <td class="px-4 py-2 font-mono">ctl_acreditaciones_evento_selectBO</td>
+              <td class="px-4 py-2">(int id_acreditaciones, ref _error, ref _numErr) → List&lt;cat_acreditacionesEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_guardar</td>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_guardarBO</td>
+              <td class="px-4 py-2">(List&lt;cat_acreditacionesEntity&gt;, int id_usuario, ref _error, ref _numErr) → int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_eliminar</td>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_eliminarBO</td>
+              <td class="px-4 py-2">(int id_acreditaciones, int id_usuario, ref _error, ref _numErr) → int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_acreditaciones_evento_guardar</td>
+              <td class="px-4 py-2 font-mono">ctl_acreditaciones_evento_guardarBO</td>
+              <td class="px-4 py-2">(int id_acreditaciones, int id_equipo, string des_evento, ref _error, ref _numErr) → int</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa DAL — <code class="text-sky-700">cat_acreditacionesDAL</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_acreditaciones_selectDAL(int id_evento, int id_temporada, int id_acreditaciones, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-200 px-1 rounded">CALL cat_acreditaciones_select(id_evento, id_temporada, id_acreditaciones)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón B (MySqlDataAdapter + DataSet). Retorna <code class="bg-slate-200 px-1 rounded">DataSet</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> construye el CALL con los tres parámetros concatenados, abre conexión con <code class="bg-slate-200 px-1 rounded">MySqlDataAdapter</code>, llena <code class="bg-slate-200 px-1 rounded">DataSet</code>, cierra conexión, retorna <code class="bg-slate-200 px-1 rounded">DataSet</code>. En excepción: <code class="bg-slate-200 px-1 rounded">throw</code> (propaga al llamador).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_acreditaciones_evento_selectDAL(int id_acreditaciones, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-200 px-1 rounded">CALL ctl_acreditaciones_evento_select(id_acreditaciones)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón B (MySqlDataAdapter + DataSet). Retorna <code class="bg-slate-200 px-1 rounded">DataSet</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_acreditaciones_guardarDAL(List&lt;cat_acreditacionesEntity&gt; acreditacion, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-200 px-1 rounded">CALL cat_acreditaciones_guardar(id_acreditaciones, des_apellido_paterno, des_apellido_materno, des_Nombre, des_descripcion, des_codigo, des_numero_accesos, id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón A (MySqlDataReader). Lee el primer entero de la primera fila retornada por el SP.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye el CALL concatenando los campos de <code class="bg-slate-200 px-1 rounded">acreditacion[0]</code>.</li>
+            <li>Abre la conexión, ejecuta <code class="bg-slate-200 px-1 rounded">ExecuteReader()</code>.</li>
+            <li>Si <code class="bg-slate-200 px-1 rounded">reader.HasRows</code>: lee <code class="bg-slate-200 px-1 rounded">_Id = reader.GetInt32(0)</code>, cierra conexión.</li>
+            <li>Retorna <code class="bg-slate-200 px-1 rounded">_Id</code> (0 si no hay filas o en excepción).</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_acreditaciones_eliminarDAL(int id_acreditaciones, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-200 px-1 rounded">CALL cat_acreditaciones_eliminar(id_acreditaciones, id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code class="bg-slate-200 px-1 rounded">ExecuteNonQuery</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> abre conexión, ejecuta sin leer resultado, cierra conexión, retorna 1. En excepción: <code class="bg-slate-200 px-1 rounded">_error</code>, <code class="bg-slate-200 px-1 rounded">_numeroError=3</code>, retorna 0.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_acreditaciones_evento_guardarDAL(int id_acreditaciones, int id_equipo, string des_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-200 px-1 rounded">CALL ctl_acreditaciones_evento_guardar(id_acreditaciones, id_equipo, des_evento)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón A (MySqlDataReader). Lee <code class="bg-slate-200 px-1 rounded">reader.GetInt32(0)</code> si hay filas.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> idéntico a <code class="bg-slate-200 px-1 rounded">cat_acreditaciones_guardarDAL</code> en estructura; el SP recibe el array JSON de eventos como <code class="bg-slate-200 px-1 rounded">string</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code class="text-sky-700">cat_acreditacionesEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_acreditaciones</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">Identificador primario.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_Nombre</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Nombre(s) del titular.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_apellido_paterno</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Apellido paterno del titular.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_apellido_materno</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Apellido materno del titular.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_descripcion</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Tipo o descripción de la acreditación (ej. "PRENSA", "STAFF").</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_codigo</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Código del QR (cadena alfanumérica generada en cliente o manual).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_numero_accesos</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Número de accesos permitidos o la cadena <code>"ILIMITADO"</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_eventosAcceso</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Reservado; no mapeado activamente en el BO.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_todosEventos</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">Reservado; no mapeado activamente en el BO.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_eventos</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Campo en entidad; no mapeado activamente en el BO.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_registro</td><td class="px-4 py-2 font-mono">DateTime</td><td class="px-4 py-2">Fecha de registro (no mapeada activamente en el BO).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_registroString</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Fecha como texto (no mapeada activamente en el BO).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">Estado de la acreditación (no mapeado activamente en el BO).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_usuario_registro</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">ID del usuario que creó el registro (no mapeado activamente en el BO).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">ID del evento asociado (mapeado en <code>ctl_acreditaciones_evento_selectBO</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_evento</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Nombre del evento asociado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_equipo</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">ID del promotor/equipo asociado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad de respuesta <code class="text-sky-700">cat_acreditacionesEntityInterface</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">datos</td><td class="px-4 py-2 font-mono">List&lt;cat_acreditacionesEntity&gt;</td><td class="px-4 py-2">Lista de acreditaciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">error</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Mensaje de error (vacío si exitoso).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">numeroError</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">Código de error (0 = sin error, 3 = excepción).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 – 5.7 Stored Procedures</h3>
+      <div class="mt-3 grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">SP <code class="text-sky-700 text-sm">cat_acreditaciones_select</code></h4>
+          <p class="mt-2 text-sm"><strong>CALL:</strong> <code class="bg-slate-200 px-1 rounded">CALL cat_acreditaciones_select(@id_evento, @id_temporada, @id_acreditaciones)</code></p>
+          <p class="mt-1 text-sm"><strong>Entradas:</strong> <code class="bg-slate-200 px-1 rounded">id_evento</code> (0 = sin filtro), <code class="bg-slate-200 px-1 rounded">id_temporada</code> (0 = sin filtro), <code class="bg-slate-200 px-1 rounded">id_acreditaciones</code> (0 = todos).</p>
+          <p class="mt-1 text-sm"><strong>Salida:</strong> filas con <code class="bg-slate-200 px-1 rounded">id_acreditaciones, des_apellido_paterno, des_apellido_materno, des_Nombre, des_descripcion, des_codigo, des_numero_accesos</code>.</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">SP <code class="text-sky-700 text-sm">cat_acreditaciones_guardar</code></h4>
+          <p class="mt-2 text-sm"><strong>CALL:</strong> <code class="bg-slate-200 px-1 rounded">CALL cat_acreditaciones_guardar(@id_acreditaciones, @des_apellido_paterno, @des_apellido_materno, @des_Nombre, @des_descripcion, @des_codigo, @des_numero_accesos, @id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Lógica:</strong> INSERT si <code class="bg-slate-200 px-1 rounded">id_acreditaciones = 0</code>, UPDATE si <code class="bg-slate-200 px-1 rounded">id_acreditaciones &gt; 0</code>.</p>
+          <p class="mt-1 text-sm"><strong>Salida:</strong> fila con el ID generado o actualizado.</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">SP <code class="text-sky-700 text-sm">cat_acreditaciones_eliminar</code></h4>
+          <p class="mt-2 text-sm"><strong>CALL:</strong> <code class="bg-slate-200 px-1 rounded">CALL cat_acreditaciones_eliminar(@id_acreditaciones, @id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Salida:</strong> sin filas (operación DDL/DML directa).</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">SP <code class="text-sky-700 text-sm">ctl_acreditaciones_evento_select</code></h4>
+          <p class="mt-2 text-sm"><strong>CALL:</strong> <code class="bg-slate-200 px-1 rounded">CALL ctl_acreditaciones_evento_select(@id_acreditaciones)</code></p>
+          <p class="mt-1 text-sm"><strong>Salida:</strong> filas con <code class="bg-slate-200 px-1 rounded">id_acreditaciones, id_evento, nom_evento, id_equipo</code> de la tabla de relación acreditacion-evento.</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">SP <code class="text-sky-700 text-sm">ctl_acreditaciones_evento_guardar</code></h4>
+          <p class="mt-2 text-sm"><strong>CALL:</strong> <code class="bg-slate-200 px-1 rounded">CALL ctl_acreditaciones_evento_guardar(@id_acreditaciones, @id_equipo, @des_evento)</code></p>
+          <p class="mt-1 text-sm"><strong>Entradas:</strong> <code class="bg-slate-200 px-1 rounded">des_evento</code> es una cadena JSON del tipo <code class="bg-slate-200 px-1 rounded">"[1,2,3]"</code> con los IDs de los eventos seleccionados.</p>
+          <p class="mt-1 text-sm"><strong>Salida:</strong> fila con el ID generado.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2">Sin sesión activa</td><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">Page_Load</code> redirige a login; los <code class="bg-slate-200 px-1 rounded">[WebMethod]</code> pueden fallar con NullReferenceException al intentar leer <code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">id_evento = 0</code> en consulta</td><td class="px-4 py-2">El SP retorna todas las acreditaciones sin filtro de evento.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">id_acreditaciones = 0</code> en guardar</td><td class="px-4 py-2">El SP interpreta la operación como INSERT y retorna el nuevo ID.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">id_acreditaciones &gt; 0</code> en guardar</td><td class="px-4 py-2">El SP interpreta la operación como UPDATE; el ID retornado es el mismo recibido.</td></tr>
+            <tr><td class="px-4 py-2">SP no retorna filas al guardar</td><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">cat_acreditaciones_guardarDAL</code> retorna 0; el JavaScript recibe <code class="bg-slate-200 px-1 rounded">id_acreditaciones = 0</code>.</td></tr>
+            <tr><td class="px-4 py-2">Checkbox "todas las veces" activo en Créditos</td><td class="px-4 py-2">El JS envía <code class="bg-slate-200 px-1 rounded">des_numero_accesos = "ILIMITADO"</code> en lugar de un número.</td></tr>
+            <tr><td class="px-4 py-2">Descarga QR</td><td class="px-4 py-2">El JS genera la imagen QR en el canvas del navegador y la descarga como PNG directamente, sin llamada al servidor.</td></tr>
+            <tr><td class="px-4 py-2">PDF sin datos</td><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">imprimir_pdf</code> retorna 0; el JS muestra el mensaje "NO SE ENCONTRARON DATOS A IMPRIMIR".</td></tr>
+            <tr><td class="px-4 py-2">Exportación Excel</td><td class="px-4 py-2"><code class="bg-slate-200 px-1 rounded">btnExcel_Click</code> consulta con <code class="bg-slate-200 px-1 rounded">(0, 0, 0)</code> (sin filtros); exporta todas las acreditaciones.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Filtro por temporada en la vista:</strong> el <code class="bg-slate-200 px-1 rounded">&lt;select id="selecTemporada"&gt;</code> está comentado en el markup; conectar el evento <code class="bg-slate-200 px-1 rounded">change</code> al filtro del WebMethod para habilitar la dimensión de temporada.</li>
+        <li><strong>Filtro de acceso por nivel:</strong> las secciones de "Acceso" (todos los eventos vs. evento específico) y los campos <code class="bg-slate-200 px-1 rounded">des_todosEventos</code>/<code class="bg-slate-200 px-1 rounded">des_eventosAcceso</code> están reservados en la entidad pero no expuestos en la UI; pueden activarse sin cambios de esquema.</li>
+        <li><strong>Validaciones en el wizard:</strong> el bloque de validación del paso 1 está comentado en el JS; puede activarse para requerir los campos <code class="bg-slate-200 px-1 rounded">txtDescripcion</code> y <code class="bg-slate-200 px-1 rounded">txtNombre</code> antes de avanzar.</li>
+        <li><strong>Campos adicionales de la entidad:</strong> <code class="bg-slate-200 px-1 rounded">fec_registro</code>, <code class="bg-slate-200 px-1 rounded">opc_activo</code> e <code class="bg-slate-200 px-1 rounded">id_usuario_registro</code> existen en la entidad y probablemente en el SP pero no se mapean en el BO actualmente; pueden habilitarse agregando la columna al LINQ de proyección.</li>
+        <li><strong>Reporte PDF:</strong> la ruta <code class="bg-slate-200 px-1 rounded">~/Principal/Reportes/ListadoAcreditaciones.rpt</code> (Crystal Reports) se inyecta en sesión; puede cambiarse a otro formato de reporte modificando solo el WebMethod <code class="bg-slate-200 px-1 rounded">imprimir_pdf</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Acreditación de Asistentes — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

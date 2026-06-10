@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Recintos y Secciones · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Recintos y Secciones</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Gestión de recintos físicos (<code class="bg-white/10 px-1 rounded">cat_recintos</code>), sus zonas
+        (<code class="bg-white/10 px-1 rounded">ctl_zonas_recintos</code>) y las secciones/asientos asociados a cada zona
+        (<code class="bg-white/10 px-1 rounded">ctl_secciones_zonas</code>) en el sistema administrador TicketStar.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">SVG de asientos</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al administrador <strong>registrar y mantener los espacios físicos</strong> donde se realizan los
+        eventos: el recinto como entidad raíz, las zonas que lo subdividen (cada una con color, precio base, acceso y
+        límites de compra), y las secciones dentro de cada zona (con su mapa SVG, aforo, tipo de numeración y
+        configuración de venta).
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Crear y editar recintos con datos básicos (nombre, descripción, teléfono, dirección, estado/municipio, imagen y mapa SVG).</li>
+        <li>Subir la imagen fotográfica del recinto al sistema de archivos del servidor.</li>
+        <li>Crear, editar y eliminar zonas dentro de un recinto.</li>
+        <li>Crear, editar y eliminar secciones dentro de una zona, incluyendo carga y configuración de SVG de asientos.</li>
+        <li>Exponer la estructura recinto-zona-sección para que el módulo de Eventos la consuma al configurar precios por evento.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Recintos/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2">Formulario wizard de 4 pasos: datos básicos, carga SVG del recinto, zonas/secciones, pantalla de éxito.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Recintos/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2">Todos los <code>[WebMethod]</code> del módulo: consultas, guardado de recinto, imágenes, zonas y secciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Recintos/js/vista1.2.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2">Lógica AJAX del wizard: orquesta llamadas a los WebMethods, renderiza tablas dinámicas de zonas/secciones, genera SVG de asientos numerados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/secciones/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2">Página alternativa de visualización/selección de secciones (solo markup, sin code-behind propio).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/secciones/js/vista.1.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2">JS auxiliar de la página de secciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_recintosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO del recinto: <code>id_recinto</code>, <code>nom_recinto</code>, <code>svg_recinto</code>, <code>des_img_recinto</code>, etc.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ctl_zonas_recintosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de zona: <code>id_zona</code>, <code>nom_zona</code>, <code>color_zona</code>, <code>precio_bol</code>, <code>num_minimo/maximo/multiplo</code>, <code>opc_linea/habilitado</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ctl_secciones_zonasEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de sección/asiento: <code>id_seccion</code>, <code>cod_svg_seccion</code>, <code>des_svg_seccion</code>, <code>tipo_seccion</code>, <code>num_total_lug</code>, etc.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/sp_disponibilidad_seccion_Entity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2">DTO de disponibilidad de sección: <code>TotalDisponibles</code>, <code>precio_bol</code>, <code>tipo_seccion</code>, etc. Consumido por taquilla/en línea.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/cat_recintosEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Envoltorio de respuesta WebMethod: <code>datos:List&lt;cat_recintosEntity&gt;</code>, <code>error:string</code>, <code>numeroError:int</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/ctl_secciones_zonasEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Envoltorio de respuesta para secciones/zonas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/ctl_zonas_recintosEntityInterface.cs</td><td class="px-4 py-2">Entity (interfaz)</td><td class="px-4 py-2">Envoltorio de respuesta para zonas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_recintosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de recintos: delega a DAL para select con/sin mapa y para guardar.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/ctl_zonas_recintosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de zonas: select lista, guardar, eliminar zona, eliminar sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/ctl_secciones_zonasBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2">Lógica de secciones: múltiples selects (por recinto, por evento, por SVG), guardar sección, combinar vendidos+bloqueos en memoria.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_recintosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso a datos de recintos: <code>CALL cat_recintos_select</code>, <code>CALL cat_recintos_select_sinMapa</code>, <code>CALL cat_recintos_guardar</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_zonas_recintosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso a datos de zonas: <code>CALL ctl_zonas_recintos_select_v1</code>, <code>CALL ctl_zonas_recintos_select_lista</code>, <code>CALL ctl_zonas_recintos_guardar</code>, <code>CALL ctl_zonas_recintos_eliminar</code>, <code>CALL ctl_secciones_zonas_eliminar</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_secciones_zonasDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2">Acceso a datos de secciones: 15+ métodos, incluyendo <code>CALL secciones_zonas_select</code>, <code>CALL ctl_secciones_zonas_guardar</code>, <code>CALL recintos_secciones_zonas_select</code>, etc.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2">Punto de entrada público: expone todos los métodos de recintos/zonas/secciones a la UI.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Script/cat_recintos_select.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2">Script de referencia histórico del SP <code>cat_recintos_select</code> (versión SQL Server legacy).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Alta / edición de un recinto (camino feliz)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador — wizard step 1 (datos basicos)
+  │  txtNombre, txtDescripcion, txtDireccion, selectTipoRecinto,
+  │  selectEstados/Ciudades, txtNumTelefono, txtUrlGoogle, fileImagenRecinto
+  ▼
+[UI JS] step 1 → Next
+  │  (1) Recinto_guardarImagen(imageData, rutaImagen)   [si hay imagen]
+  ▼
+[WebMethod] vista.Recinto_guardarImagen
+  │  Facade.conf_evento_select(1) → obtiene ruta base del servidor
+  │  Escribe bytes en las rutas del filesystem configuradas para imagenes
+  │  return rutaImagen
+  ▼
+[UI JS] step 2 — carga SVG del recinto (file5, FileReader → base64)
+  ▼
+[UI JS] btnGuardar → cat_recintos_guardar(...)
+  ▼
+[WebMethod] vista.cat_recintos_guardar(idRecinto, nomRecinto, desRecinto,
+            dirRecinto, idTipoRecinto, mapaRecinto, idEstado, idMunicipio,
+            svgRecinto, desTelefono, desImg)
+  │  Construye cat_recintosEntity y llama Facade.cat_recintos_guardar
+  ▼
+[Facade] cat_recintos_guardar → cat_recintosBO.cat_recintos_guardarBO
+  ▼
+[DAL] cat_recintos_guardarDAL
+  │  CALL cat_recintos_guardar(@id_recinto, @nom_recinto, @des_recinto,
+  │       @dir_recinto, @idu_tipo_recinto, @mapa_recinto, @idu_estado,
+  │       @idu_municipio, @svg_recinto, @des_telefono, @des_img_recinto)
+  │  Patron C (parametros nombrados, using)
+  ▼
+[BD MySQL] SP upsert; retorna id_recinto nuevo/existente
+  ▼
+[WebMethod] retorna cat_recintosEntityInterface {datos, error, numeroError}
+  ▼
+[UI JS] step 3 — carga zonas/secciones (idRecinto guardado en variable JS)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Alta de una zona dentro del recinto</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI JS] btnAgregarZonas → abre modal centralPaqueteAbono
+  │  campos: txtnom_zona, txtdes_entrada, txtprecio_bol,
+  │           txtnum_minimo/maximo/multiplo, exampleColorInput,
+  │           chkEnlinea, chkhabilitado
+  │  btnAgregarFuncion → ctl_zonas_recintos_guardar(Zonas)
+  ▼
+[WebMethod] vista.ctl_zonas_recintos_guardar(ctl_zonas_recintosEntity Zonas)
+  │  Facade.ctl_zonas_recintos_guardar(Zonas)
+  ▼
+[Facade] → ctl_zonas_recintosBO.ctl_zonas_recintos_guardarBO
+  ▼
+[DAL] ctl_zonas_recintos_guardarDAL
+  │  CALL ctl_zonas_recintos_guardar(id_zona, id_recinto, color_zona,
+  │       nom_zona, des_entrada, num_minimo, num_maximo, num_multiplo,
+  │       opc_linea, opc_habilitado, opc_activo, precio_bol)
+  │  [Patron A — concatenacion directa]
+  │  Retorna todas las zonas+secciones del recinto (DataReader)
+  ▼
+[WebMethod] retorna ctl_secciones_zonasEntityInterface con el listado actualizado
+  ▼
+[UI JS] re-renderiza tabla de zonas en divEquipos</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Alta de una sección dentro de una zona</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI JS] boton "Agregar seccion" en fila de zona → abre ModalAgregarSecciones
+  │  fileSVGSeccion (FileReader → base64 SVG de la seccion)
+  │  txtnom_seccion, ddltipo_seccion, txtnum_minimo/maximo/multiplo_seccion,
+  │  txtnum_total_lug, chkEnlinea_seccion, chkhabilitado_seccion,
+  │  txtcod_svg_seccion (codigo del path SVG elegido)
+  │  [Paint] → abre configurador de asientos numerados:
+  │     rows/cols, tipo etiqueta (A,B,C / 1,2,3 / a,b,c), orden,
+  │     posicion escenario, ancho/alto, opciones Rifa/N
+  │  btnAgregarSeccion → ctl_secciones_zonas_guardar(Secciones)
+  ▼
+[WebMethod] vista.ctl_secciones_zonas_guardar(ctl_secciones_zonasEntity Secciones)
+  │  Facade.ctl_secciones_zonas_guardar(Secciones)
+  ▼
+[Facade] → ctl_secciones_zonasBO.ctl_secciones_zonas_guardarBO
+  ▼
+[DAL] ctl_secciones_zonas_guardarDAL
+  │  CALL ctl_secciones_zonas_guardar(id_seccion, id_zona, id_recinto,
+  │       nom_seccion, cod_svg_seccion, num_minimo, num_maximo, num_multiplo,
+  │       num_total_lug, opc_linea, des_svg_seccion, opc_habilitado,
+  │       tipo_seccion, opc_activo)
+  │  [Patron A — concatenacion directa]
+  ▼
+[BD MySQL] SP upsert seccion; retorna registro actualizado
+  ▼
+[WebMethod] retorna ctl_secciones_zonasEntityInterface
+  ▼
+[UI JS] actualiza tabla de secciones bajo la zona</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Consulta de recintos al cargar la pantalla</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador — GET Recintos/vista.aspx
+  ▼
+[UI JS] carga inicial → recintos_select(0)
+  ▼
+[WebMethod] vista.recintos_select(id_recinto=0)
+  │  Facade.cat_recintos_select_sin_mapa(0)
+  ▼
+[BO] cat_recintosBO.cat_recintos_select_sin_mapaBO
+  ▼
+[DAL] cat_recintos_select_sin_mapaDAL
+  │  CALL cat_recintos_select_sinMapa(0)
+  │  Lee: id_recinto[0], nom_recinto[1], des_recinto[2], dir_recinto[3],
+  │       idu_tipo_recinto[4], des_tipo_recinto[5], mapa_recinto[6],
+  │       idu_estado[7], nom_estado[8], idu_municipio[9], nom_municipio[10],
+  │       svg_recinto[11]
+  ▼
+[UI JS] renderiza listado de recintos en tablaListadoRecintos
+       Cada fila tiene boton "Editar" que llama recintos_select(id) con mapa</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Eliminación de zona / sección</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI JS] boton eliminar zona → modal centralModalWarningAlert → CONFIRMAR
+  │  ctl_zonas_recintos_eliminar(id_zona)
+  ▼
+[WebMethod] vista.ctl_zonas_recintos_eliminar(id_zona)
+  │  Lee Session["datosUsuario"] → id_usuario
+  │  Facade.ctl_zonas_recintos_eliminar(id_zona, id_usuario)
+  ▼
+[DAL] ctl_zonas_recintos_eliminarDAL
+  │  CALL ctl_zonas_recintos_eliminar(id_zona)
+  │  ExecuteNonQuery(); return 1 (exito) / 0 (error)
+  ▼ analogamente para secciones: ctl_secciones_zonas_eliminar(id_seccion)</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL propagan errores por
+        <code class="bg-amber-100 px-1 rounded">ref string _error, ref int _numeroError</code>.
+        La fachada <code class="bg-amber-100 px-1 rounded">Facade</code> es la única superficie pública de negocio; BO/DAL son internos dentro de su ensamblado.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — <code class="font-mono text-base">Proyecto/Principal/Recintos/vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">recintos_select(int id_recinto) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_recintosEntityInterface</code> (<code>datos</code>, <code>error</code>, <code>numeroError</code>).</p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_recinto</code> — 0 para obtener todos los recintos activos; un ID específico para filtrar.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> instancia <code>Facade</code> → llama <code>cat_recintos_select_sin_mapa(id_recinto)</code> → empaqueta resultado.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> solo lectura. Usado en la carga inicial de la pantalla para listar recintos (sin el campo SVG de mapa, que es pesado).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">recintos_select_mapa(int id_recinto) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_recintosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> instancia <code>Facade</code> → llama <code>cat_recintos_select(id_recinto)</code> → empaqueta.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> solo lectura. Se usa al abrir el wizard de edición de un recinto existente para pre-poblar el SVG.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Recinto_guardarImagen(string imageData, string rutaImagen) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>string</code> — <code>rutaImagen</code> (confirmación de escritura).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>Facade.conf_evento_select(1)</code> para obtener la ruta base de archivos del servidor (campo <code>des_tipoServicio</code>).</li>
+            <li>Construye la ruta absoluta combinando la ruta base del servidor con <code>rutaImagen</code>.</li>
+            <li>Escribe los bytes decodificados de Base64 en dos rutas del servidor (<code>deva_ts</code> y <code>dev_ts</code>) usando <code>FileStream + BinaryWriter</code>.</li>
+            <li>Retorna <code>rutaImagen</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> crea o sobreescribe el archivo de imagen en el servidor de archivos.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_recintos_guardar(int idRecinto, string nomRecinto, string desRecinto, string dirRecinto, int idTipoRecinto, string mapaRecinto, int idEstado, int idMunicipio, string svgRecinto, string desTelefono, string desImg) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_recintosEntityInterface</code> con el <code>id_recinto</code> generado/actualizado.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye <code>cat_recintosEntity</code> con los parámetros recibidos; aplica <code>svgRecinto.Replace("'", "\"")</code>.</li>
+            <li><code>Facade.cat_recintos_guardar(recinto)</code>.</li>
+            <li>Empaqueta respuesta.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> insert o update del recinto en la BD (upsert por <code>id_recinto</code>; 0 = nuevo).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_zonas_recintos_guardar(ctl_zonas_recintosEntity Zonas) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_secciones_zonasEntityInterface</code> con el listado completo de zonas+secciones del recinto tras la operación.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_zonas_recintos_guardar(Zonas)</code> → empaqueta.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> upsert de la zona (<code>id_zona=0</code> = nueva).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_zonas_recintos_eliminar(int id_zona) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — 1 si éxito, 0 si error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>Session["datosUsuario"][0].id_usuario</code> → <code>Facade.ctl_zonas_recintos_eliminar(id_zona, id_usuario)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> borra la zona de la BD.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_secciones_zonas_eliminar(int id_seccion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — 1 si éxito, 0 si error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>Session["datosUsuario"][0].id_usuario</code> → <code>Facade.ctl_secciones_zonas_eliminar(id_seccion, id_usuario)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> borra la sección de la BD.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_secciones_zonas_guardar(ctl_secciones_zonasEntity Secciones) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_secciones_zonasEntityInterface</code> con el registro actualizado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_secciones_zonas_guardar(Secciones)</code> → empaqueta.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> upsert de la sección.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_secciones_zonas_svg_select(int id_seccion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_secciones_zonasEntityInterface</code> con <code>des_svg_seccion</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_secciones_zonas_svg_select(id_seccion)</code> → empaqueta.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> solo lectura. Usado por el editor Paint para pre-cargar el SVG existente.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_zonas_recintos_select_lista(int idRecinto) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_zonas_recintosEntityInterface</code> con la lista de zonas del recinto (con todos los campos de configuración).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_zonas_recintos_select_lista(idRecinto)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">secciones_zonas(int idRecinto) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_secciones_zonasEntityInterface</code> con la estructura completa zona-sección del recinto.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.recintos_secciones_zonas_select(idRecinto)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">recintos_secciones_zonas_color_select(int idRecinto) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>ctl_secciones_zonasEntityInterface</code> con pares <code>color_zona</code> + <code>cod_svg_seccion</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.recintos_secciones_zonas_color_select(idRecinto)</code>. Usado para colorear el SVG del recinto.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cat_estados_select() / cat_municipios_select(int id_estado) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><code>cat_estados_select()</code>: retorna <code>cat_estadosEntityInterface</code> con el catálogo de estados vía <code>Facade.cat_estados_select()</code>.</p>
+          <p class="mt-1 text-sm"><code>cat_municipios_select(id_estado)</code>: retorna <code>cat_municipiosEntityInterface</code> con municipios del estado vía <code>Facade.cat_municipios_select(id_estado)</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa BO — <code class="font-mono text-base">cat_recintosBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">Firma (interna)</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_recintos_selectBO</td><td class="px-4 py-2 font-mono">(int id_recinto, ref string, ref int)</td><td class="px-4 py-2">List&lt;cat_recintosEntity&gt;</td><td class="px-4 py-2">Delega a DAL para select con mapa SVG completo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_recintos_select_sin_mapaBO</td><td class="px-4 py-2 font-mono">(int id_recinto, ref string, ref int)</td><td class="px-4 py-2">List&lt;cat_recintosEntity&gt;</td><td class="px-4 py-2">Delega a DAL para select sin SVG (más liviano).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_recintos_guardarBO</td><td class="px-4 py-2 font-mono">(cat_recintosEntity recinto, ref string, ref int)</td><td class="px-4 py-2">List&lt;cat_recintosEntity&gt;</td><td class="px-4 py-2">Delega a DAL para upsert del recinto.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Capa BO — <code class="font-mono text-base">ctl_zonas_recintosBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">Firma (interna)</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">ctl_zonas_recintos_select_listaBO</td><td class="px-4 py-2 font-mono">(int idRecinto, ref string, ref int)</td><td class="px-4 py-2">List&lt;ctl_zonas_recintosEntity&gt;</td><td class="px-4 py-2">Lista de zonas del recinto con todos los campos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas_taquilla_selectBO</td><td class="px-4 py-2 font-mono">(int idRecinto, ref string, ref int)</td><td class="px-4 py-2">List&lt;ctl_zonas_recintosEntity&gt;</td><td class="px-4 py-2">Lista resumida de zonas para taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas_taquilla_evento_selectBO</td><td class="px-4 py-2 font-mono">(int idRecinto, int idEvento, ref string, ref int)</td><td class="px-4 py-2">List&lt;ctl_zonas_recintosEntity&gt;</td><td class="px-4 py-2">Zonas del recinto para un evento específico (con precio y promoción).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_zonas_recintos_eventos_selectEnlinea_v1BO</td><td class="px-4 py-2 font-mono">(int idRecinto, int idEvento, ref string, ref int)</td><td class="px-4 py-2">List&lt;ctl_zonas_recintosEntity&gt;</td><td class="px-4 py-2">Igual que el anterior pero solo zonas marcadas como "en línea".</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_eventos_zonas_selectBO</td><td class="px-4 py-2 font-mono">(int idEvento, ref string, ref int)</td><td class="px-4 py-2">List&lt;ctl_zonas_recintosEntity&gt;</td><td class="px-4 py-2">Zonas asociadas a un evento (id_zona + nom_zona).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_zonas_recintos_guardarBO</td><td class="px-4 py-2 font-mono">(ctl_zonas_recintosEntity Zonas, ref string, ref int)</td><td class="px-4 py-2">List&lt;ctl_secciones_zonasEntity&gt;</td><td class="px-4 py-2">Upsert de la zona; el SP retorna la estructura completa zona-sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_zonas_recintos_eliminarBO</td><td class="px-4 py-2 font-mono">(int id_zona, int id_usuario, ref string, ref int)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Elimina la zona de la BD.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_secciones_zonas_eliminarBO</td><td class="px-4 py-2 font-mono">(int id_seccion, int id_usuario, ref string, ref int)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Elimina la sección de la BD.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.4 Capa BO — <code class="font-mono text-base">ctl_secciones_zonasBO</code> (métodos relevantes al módulo UI)</h3>
+      <div class="mt-3 space-y-3">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">recintos_secciones_zonas_selectBO(int idRecinto)</h4>
+          <p class="mt-2 text-sm">Carga la estructura completa zona-sección del recinto. Usa DataSet + LINQ para mapear 20+ columnas a <code>ctl_secciones_zonasEntity</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">recintos_secciones_zonas_color_selectBO(int idRecinto)</h4>
+          <p class="mt-2 text-sm">Devuelve solo <code>color_zona</code> y <code>cod_svg_seccion</code> para colorear el SVG del mapa.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_secciones_zonas_svg_selectDAL(int p_id_seccion)</h4>
+          <p class="mt-2 text-sm">Recupera el campo <code>des_svg_seccion</code> de una sección (el XML/SVG de asientos).</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_secciones_zonas_guardarBO(ctl_secciones_zonasEntity Secciones)</h4>
+          <p class="mt-2 text-sm">Delega directamente al DAL para upsert de la sección.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">secciones_zonas_evento_selectBO(int idRecinto, int idEvento)</h4>
+          <p class="mt-2 text-sm">Estructura zona-sección para un evento: precios, límites, promociones. Usado por el módulo de Eventos al asociar precios.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">zonas__bloqueos_terminadas_consultarBO(int idEvento, int idZona, int idSeccion)</h4>
+          <p class="mt-2 text-sm">Combina en memoria los resultados de <code>zonas_terminadas_consultar_v2</code> y <code>zonas_bloqueos_consultar</code> para calcular <code>totalvenblo</code> (vendidos + bloqueados) por sección. Lógica de reconciliación: itera sobre la lista mayor y acumula por coincidencia <code>id_seccion + id_zona</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa DAL — <code class="font-mono text-base">cat_recintosDAL</code></h3>
+      <div class="mt-3 space-y-3">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_recintos_selectDAL(int id_recinto, ref string, ref int)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_recintos_select(id_recinto)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> A (MySqlDataReader, concatenación directa del entero).</p>
+          <p class="mt-1 text-sm"><strong>Columnas leídas:</strong> posiciones 0-11 + 14 + 15 (<code>id_recinto</code>, <code>nom_recinto</code>, <code>des_recinto</code>, <code>dir_recinto</code>, <code>idu_tipo_recinto</code>, <code>des_tipo_recinto</code>, <code>mapa_recinto</code>, <code>idu_estado</code>, <code>nom_estado</code>, <code>idu_municipio</code>, <code>nom_municipio</code>, <code>svg_recinto</code>, <code>des_telefono</code>, <code>des_img_recinto</code>).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_recintosEntity&gt;</code> o <code>null</code> en excepción.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_recintos_select_sin_mapaDAL(int id_recinto, ref string, ref int)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_recintos_select_sinMapa(id_recinto)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Diferencia:</strong> no lee <code>des_telefono</code> ni <code>des_img_recinto</code> (posiciones 13/15 comentadas). Lee posiciones 0-11.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_recintos_guardarDAL(cat_recintosEntity recinto, ref string, ref int)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_recintos_guardar(@id_recinto, @nom_recinto, @des_recinto, @dir_recinto, @idu_tipo_recinto, @mapa_recinto, @idu_estado, @idu_municipio, @svg_recinto, @des_telefono, @des_img_recinto)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> C (parámetros nombrados con <code>AddWithValue</code>, bloques <code>using</code>). Valores nulos sustituidos por cadena vacía.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_recintosEntity&gt;</code> con <code>id_recinto</code> del registro creado/actualizado.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.6 Capa DAL — <code class="font-mono text-base">ctl_zonas_recintosDAL</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">SQL</th>
+              <th class="px-4 py-2 font-semibold">Patrón</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs">
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_select_listaDAL(idRecinto)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_select_lista(id)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">zonas_taquilla_selectDAL(idRecinto)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_select_v1(id)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">zonas_taquilla_eventos_selectDAL(idRecinto, idEvento)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_eventos_select_v2(id, ev)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_eventos_selectEnlinea_v1DAl(idRecinto, idEvento)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_eventos_selectEnlinea_v1(id, ev)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">ctl_eventos_zonas_selectDAL(idEvento)</td><td class="px-4 py-2">CALL ctl_eventos_zonas_select(ev)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_guardarDAL(Zonas)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_guardar(id_zona, id_recinto, color_zona, nom_zona, des_entrada, num_minimo, num_maximo, num_multiplo, opc_linea, opc_habilitado, opc_activo, precio_bol)</td><td class="px-4 py-2">A (concatenación)</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_eliminarDAL(id_zona, id_usuario)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_eliminar(id_zona)</td><td class="px-4 py-2">ExecuteNonQuery; retorna 1/0</td></tr>
+            <tr><td class="px-4 py-2">ctl_secciones_zonas_eliminarDAL(id_seccion, id_usuario)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_eliminar(id_seccion)</td><td class="px-4 py-2">ExecuteNonQuery; retorna 1/0</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.7 Capa DAL — <code class="font-mono text-base">ctl_secciones_zonasDAL</code> (métodos relevantes al módulo UI)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">SQL</th>
+              <th class="px-4 py-2 font-semibold">Patrón</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs">
+            <tr><td class="px-4 py-2">secciones_zonas_selectDAL(idRecinto)</td><td class="px-4 py-2">CALL secciones_zonas_select(id)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">ctl_secciones_zonas_svg_selectDAL(p_id_seccion)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_svg_select(id)</td><td class="px-4 py-2">A — solo columna 0 (des_svg_seccion)</td></tr>
+            <tr><td class="px-4 py-2">secciones_selectDAL(idSvg, idRecinto)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_select('svg', id)</td><td class="px-4 py-2">A (concatenación con string)</td></tr>
+            <tr><td class="px-4 py-2">recintos_secciones_zonas_selectDAL(idRecinto)</td><td class="px-4 py-2">CALL recintos_secciones_zonas_select(id)</td><td class="px-4 py-2">B (DataAdapter+DataSet)</td></tr>
+            <tr><td class="px-4 py-2">recintos_secciones_zonas_color_selectDAL(idRecinto)</td><td class="px-4 py-2">CALL recintos_secciones_zonas_color_select(id)</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_evento_selectDAL(idRecinto, idEvento)</td><td class="px-4 py-2">CALL secciones_zonas_evento_select_v1(id, ev)</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_evento_enLinea_selectDAL(idRecinto, idEvento)</td><td class="px-4 py-2">CALL secciones_zonas_evento_enLinea_select(id, ev)</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">ctl_secciones_zonas_guardarDAL(Secciones)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_guardar(id_seccion, id_zona, id_recinto, nom_seccion, cod_svg_seccion, num_minimo, num_maximo, num_multiplo, num_total_lug, opc_linea, des_svg_seccion, opc_habilitado, tipo_seccion, opc_activo)</td><td class="px-4 py-2">A (concatenación); aplica .Replace("A","N") a des_svg_seccion</td></tr>
+            <tr><td class="px-4 py-2">secciones_venDAL(idEvento, idZona, idsecc, id_tipoEvento)</td><td class="px-4 py-2">CALL secciones_zonas_vendidos_v2(...) o CALL secciones_zonas_vendidos_paquete_v2(...)</td><td class="px-4 py-2">A (según id_tipoEvento)</td></tr>
+            <tr><td class="px-4 py-2">zonas_terminadas_consultarDAL(idEvento, idZona, idsecc, id_tipoEvento)</td><td class="px-4 py-2">CALL zonas_terminadas_consultar_v2(...) o CALL zonas_terminadas_paquete_consultar_v2(...)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">zonas_bloqueos_consultarDAL(idEvento, idZona, idsecc)</td><td class="px-4 py-2">CALL zonas_bloqueos_consultar(ev, zona, secc)</td><td class="px-4 py-2">A</td></tr>
+            <tr><td class="px-4 py-2">secciones_select_eventoDAL(idSvg, idRecinto, idEvento)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_evento_select_v2('svg', id, ev)</td><td class="px-4 py-2">A</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code class="font-mono">cat_recintosEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_recinto</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Clave primaria (0 = nuevo).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del recinto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción larga.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">dir_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Dirección física.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_telefono</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Teléfono de contacto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_img_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Ruta relativa de la imagen fotográfica.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">idu_tipo_recinto</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=Mapa, 2=Lista.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_tipo_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción del tipo (solo lectura desde SP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mapa_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">URL de Google Maps del recinto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">idu_estado</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al catálogo de estados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_estado</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Solo lectura desde SP.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">idu_municipio</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al catálogo de municipios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_municipio</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Solo lectura desde SP.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">svg_recinto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Contenido SVG del mapa del recinto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_registro</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Fecha de alta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=activo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad <code class="font-mono">ctl_zonas_recintosEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_zona</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Clave primaria de la zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_recinto</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al recinto padre.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_zona</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre de la zona (ej. "VIP", "General").</td></tr>
+            <tr><td class="px-4 py-2 font-mono">color_zona</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Color CSS hex para la zona en el mapa SVG.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_entrada</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción de acceso/entrada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">precio_bol</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Precio base del boleto en esta zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_minimo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Mínimo de boletos por transacción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_maximo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Máximo de boletos por transacción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_multiplo</td><td class="px-4 py-2">int?</td><td class="px-4 py-2">Múltiplo obligatorio en la cantidad.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_linea</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=publicar en venta en línea.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_habilitado</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=zona habilitada para venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=activo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_promocion</td><td class="px-4 py-2">int?</td><td class="px-4 py-2">FK a promoción aplicada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_promocion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre de la promoción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">valor_descuento</td><td class="px-4 py-2">int?</td><td class="px-4 py-2">Valor del descuento.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Entidad <code class="font-mono">ctl_secciones_zonasEntity</code> (campos principales)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_seccion</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Clave primaria de la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_zona</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a la zona padre.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_recinto</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al recinto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_seccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre de la sección (ej. "Palco A").</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cod_svg_seccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">ID del elemento SVG en el mapa del recinto que representa esta sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_svg_seccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Contenido SVG completo de los asientos de la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">tipo_seccion</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=Numerado, 2=Tipo2, 3=General.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_total_lug</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Aforo total de la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_minimo/maximo/multiplo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Límites de compra a nivel zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_minimoSecc/maximoSecc/multiploSecc</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Límites de compra a nivel sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_linea / opc_lineaSecc</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Publicación en línea (zona / sección).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_habilitado / opc_habilitadoSecc</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Habilitado (zona / sección).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_entrada</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Acceso/puerta de la zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_impresion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Texto para imprimir en el boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">precio_seccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Precio del boleto a nivel sección (string por herencia del SP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">precio_zona</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Precio a nivel zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">totalvendidos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Boletos vendidos (calculado por SP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">totalbloqueos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Asientos bloqueados (calculado por SP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">totalvenblo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Vendidos + bloqueados (calculado en memoria por BO).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_promocion / nom_promocion / valor_descuento</td><td class="px-4 py-2">varios</td><td class="px-4 py-2">Promoción activa sobre la sección.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Stored Procedures — resumen</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">Operación</th>
+              <th class="px-4 py-2 font-semibold">Parámetros de entrada</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs">
+            <tr><td class="px-4 py-2">cat_recintos_select(id_recinto)</td><td class="px-4 py-2 font-sans">Select recinto con SVG</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2 font-sans">Fila(s) de recinto</td></tr>
+            <tr><td class="px-4 py-2">cat_recintos_select_sinMapa(id_recinto)</td><td class="px-4 py-2 font-sans">Select recinto sin SVG (campos 0-11)</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2 font-sans">Fila(s) de recinto</td></tr>
+            <tr><td class="px-4 py-2">cat_recintos_guardar(@id_recinto ... @des_img_recinto)</td><td class="px-4 py-2 font-sans">Upsert recinto</td><td class="px-4 py-2">11 parámetros nombrados</td><td class="px-4 py-2">id_recinto</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_select_lista(id_recinto)</td><td class="px-4 py-2 font-sans">Lista zonas del recinto</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2 font-sans">Zonas con config completa</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_select_v1(id_recinto)</td><td class="px-4 py-2 font-sans">Lista zonas resumida (taquilla)</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2 font-sans">Zonas básicas</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_guardar(id_zona, id_recinto, ...)</td><td class="px-4 py-2 font-sans">Upsert zona</td><td class="px-4 py-2">12 parámetros</td><td class="px-4 py-2 font-sans">Zonas+secciones del recinto</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_eliminar(id_zona)</td><td class="px-4 py-2 font-sans">Eliminar zona</td><td class="px-4 py-2">id_zona</td><td class="px-4 py-2">—</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_select(id_recinto)</td><td class="px-4 py-2 font-sans">Secciones de un recinto</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2 font-sans">Secciones básicas</td></tr>
+            <tr><td class="px-4 py-2">recintos_secciones_zonas_select(id_recinto)</td><td class="px-4 py-2 font-sans">Estructura completa zona-sección</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2 font-sans">Todos los campos zona+sección</td></tr>
+            <tr><td class="px-4 py-2">recintos_secciones_zonas_color_select(id_recinto)</td><td class="px-4 py-2 font-sans">Colores y códigos SVG</td><td class="px-4 py-2">id_recinto</td><td class="px-4 py-2">color_zona, cod_svg_seccion</td></tr>
+            <tr><td class="px-4 py-2">ctl_secciones_zonas_guardar(id_seccion, ...)</td><td class="px-4 py-2 font-sans">Upsert sección</td><td class="px-4 py-2">14 parámetros</td><td class="px-4 py-2 font-sans">Sección actualizada</td></tr>
+            <tr><td class="px-4 py-2">ctl_secciones_zonas_eliminar(id_seccion)</td><td class="px-4 py-2 font-sans">Eliminar sección</td><td class="px-4 py-2">id_seccion</td><td class="px-4 py-2">—</td></tr>
+            <tr><td class="px-4 py-2">ctl_secciones_zonas_svg_select(id_seccion)</td><td class="px-4 py-2 font-sans">SVG de asientos de una sección</td><td class="px-4 py-2">id_seccion</td><td class="px-4 py-2">des_svg_seccion</td></tr>
+            <tr><td class="px-4 py-2">ctl_zonas_recintos_eventos_select_v2(id_recinto, id_evento)</td><td class="px-4 py-2 font-sans">Zonas de un recinto para evento específico</td><td class="px-4 py-2">id_recinto, id_evento</td><td class="px-4 py-2 font-sans">Zonas con precios y promoción</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_evento_select_v1(id_recinto, id_evento)</td><td class="px-4 py-2 font-sans">Estructura zona-sección para evento</td><td class="px-4 py-2">id_recinto, id_evento</td><td class="px-4 py-2 font-sans">Completo con promoción</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_evento_enLinea_select(id_recinto, id_evento)</td><td class="px-4 py-2 font-sans">Ídem, solo zonas en línea</td><td class="px-4 py-2">id_recinto, id_evento</td><td class="px-4 py-2 font-sans">Completo con promoción</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_vendidos_v2(id_evento, id_zona, id_secc)</td><td class="px-4 py-2 font-sans">Asientos vendidos</td><td class="px-4 py-2">3 params</td><td class="px-4 py-2">id_seccion, id_zona, cod_svg</td></tr>
+            <tr><td class="px-4 py-2">zonas_terminadas_consultar_v2(id_evento, id_zona, id_secc)</td><td class="px-4 py-2 font-sans">Total vendidos por sección</td><td class="px-4 py-2">3 params</td><td class="px-4 py-2">id_seccion, id_zona, total</td></tr>
+            <tr><td class="px-4 py-2">zonas_bloqueos_consultar(id_evento, id_zona, id_secc)</td><td class="px-4 py-2 font-sans">Total bloqueados por sección</td><td class="px-4 py-2">3 params</td><td class="px-4 py-2">id_zona, id_seccion, total</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2 font-mono text-xs">id_recinto=0 en recintos_select</td><td class="px-4 py-2 text-sm">El SP retorna todos los recintos activos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">id_recinto=0 en cat_recintos_guardar</td><td class="px-4 py-2 text-sm">El SP interpreta como INSERT y genera nuevo <code>id_recinto</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">id_zona=0 en ctl_zonas_recintos_guardar</td><td class="px-4 py-2 text-sm">El SP crea una nueva zona. La respuesta incluye toda la estructura del recinto actualizada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">id_seccion=0 en ctl_secciones_zonas_guardar</td><td class="px-4 py-2 text-sm">El SP crea una nueva sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">SVG de sección con comillas simples</td><td class="px-4 py-2 text-sm">El code-behind de <code>cat_recintos_guardar</code> reemplaza <code>'</code> por <code>"</code> antes de enviarlo a BD. El DAL de secciones aplica <code>Replace("A", "N")</code> sobre <code>des_svg_seccion</code> para corregir un problema de encoding.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">Zona sin secciones</td><td class="px-4 py-2 text-sm"><code>recintos_secciones_zonas_select</code> puede devolver filas sin id_seccion válido; el JS lo trata renderizando la zona sin hijos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">totalvenblo cuando no hay bloqueos</td><td class="px-4 py-2 text-sm"><code>zonas__bloqueos_terminadas_consultarBO</code>: si <code>_resultadoZona.Count == 0</code> y hay vendidos, retorna una entidad con <code>totalvenblo = totalvendidos</code> del primer elemento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">Imagen sin seleccionar</td><td class="px-4 py-2 text-sm"><code>Recinto_guardarImagen</code> no es llamado si el usuario no elige archivo; <code>des_img_recinto</code> se envía como cadena vacía.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li><strong>Configuración del tipo de recinto:</strong> <code>idu_tipo_recinto</code> determina si la UI muestra vista de mapa SVG o lista; agregar un nuevo tipo requiere actualizarlo en el SP <code>cat_recintos_guardar</code> y en la lógica JS del wizard.</li>
+        <li><strong>Nuevos campos de recinto/zona/sección:</strong> se agregan en el Entity correspondiente + el SP de guardar + el mapeo del DAL y la firma del WebMethod.</li>
+        <li><strong>Parametrización de rutas de archivos:</strong> el método <code>Recinto_guardarImagen</code> usa rutas base del servidor; pueden externalizarse a <code>Web.config</code> (<code>appSettings</code>) o <code>Server.MapPath()</code> permitiría portabilidad entre entornos.</li>
+        <li><strong>Límites de compra a nivel evento:</strong> la capa de negocio ya diferencia <code>num_minimo/maximo</code> de zona vs sección en la entidad <code>ctl_secciones_zonasEntity</code>; el SP podría recibir límites por evento para sobreescribir los del catálogo.</li>
+        <li><strong>Promociones por sección:</strong> la entidad y el SP de evento ya exponen <code>id_promocion</code>, <code>nom_promocion</code> y <code>valor_descuento</code>; la administración de esas promociones puede ampliarse en este módulo.</li>
+        <li><strong>Lógica de disponibilidad:</strong> la entidad <code>sp_disponibilidad_seccion_Entity</code> agrega campos como <code>TotalDisponibles</code> y <code>cant_boletos</code>; el SP que la alimenta es consumido por los módulos de venta (taquilla/en línea), no por este módulo de catálogo.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Recintos y Secciones — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

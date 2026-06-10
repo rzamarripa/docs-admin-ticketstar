@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Entrega de Boletos · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Entrega de Boletos</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Generación y reenvío de boletos desde el panel de administración TicketStar: búsqueda de
+        ventas, generación de PDF con código QR, envío por correo electrónico y por mensajes
+        SMS/WhatsApp, impresión de talón y páginas de soporte al usuario web.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">iTextSharp · AWS SES</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al operador del sistema <strong>localizar una venta ya registrada</strong> y
+        <strong>volver a entregar los boletos</strong> al comprador, ya sea por correo electrónico,
+        por SMS o a través de WhatsApp. Complementariamente, ofrece una vista de resumen de ventas
+        por fecha con exportación a Excel/PDF y un talón imprimible para taquilla.
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Consultar ventas de un evento filtrando por rango de fechas o por evento.</li>
+        <li>Generar el documento PDF del boleto con código QR incrustado según la plantilla del evento.</li>
+        <li>Reenviar el PDF al destinatario por correo electrónico (AWS SES) o por SMS via api.smsmasivos.</li>
+        <li>Presentar un resumen agrupado de ventas por zona/fecha para el área de talón.</li>
+        <li>Preparar el DataSet del resumen en sesión para su posterior renderizado como reporte Crystal.</li>
+        <li>Proporcionar una página de soporte al usuario web (<code class="bg-slate-200 px-1 rounded">gmail.aspx</code>) para recuperación de contraseña y operaciones de perfil del comprador en línea.</li>
+        <li>Mantener la página de detalle de compra (<code class="bg-slate-200 px-1 rounded">detalleEnvioC.aspx</code>) para el flujo de pago en línea.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Proyecto/Principal/ReenvioBoletos/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla de reenvío de boletos. Listado de ventas y modal de reenvío.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/ReenvioBoletos/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code>, <code>WebMethod</code> <code>ventas_select</code>, <code>enviar_Boleto</code>, <code>mae_eventos_select</code>.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/ReenvioBoletos/js/vista.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Carga el combo de eventos, llena la tabla de ventas, dispara <code>EnviarBoletos()</code>.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/ImprimirTalon/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla de consulta de ventas por fecha para impresión de talón.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/ImprimirTalon/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>WebMethod</code> <code>rpt_ventas_Fecha</code>, <code>mae_eventos_select</code>, <code>imprimir_pdf</code>, <code>detalle_ventas_clientes_select</code>.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/ImprimirTalon/js/vista.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Llena combo de eventos, filtra por fecha, genera tabla de resumen y exporta a Excel/PDF.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/pagina/detalleEnvioC.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Página de detalle de compra del usuario web (flujo de pago en línea).</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/pagina/detalleEnvioC.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code> (valida <code>Session["Usuario_web"]</code>). Sin WebMethods propios.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/pagina/gmail.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Página auxiliar de servicios al usuario web: envío de contraseña/código, gestión de sesión, favoritos.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/pagina/gmail.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans">Múltiples <code>WebMethod</code>: <code>enviarwhatsappContraseña</code>, <code>enviarCorreo</code>, <code>usuarioWeb_guardar</code>, <code>favoritos_guardar</code>, y otros.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/pagina/imprimirduro.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code> vacío. Punto de extensión para impresión directa ESC/POS.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2 font-sans"><code>enviar_Boleto</code>, <code>enviar_BoletoWhatsapp</code>, <code>ver_Boleto</code>, <code>mae_ventas_select</code>, <code>Eventos_promotor_select</code>, y otros delegados.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Mae_ventasBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de entrega: <code>enviar_Boleto</code>, <code>enviar_BoletoWhatsappBO</code>, <code>ver_Boleto</code>, <code>generarPDF</code>, <code>generarQR</code>, <code>GetStreamFile</code>, métodos de consulta.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/Mae_ventasDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>ctl_detalle_ventas_selectDAL</code>, <code>mae_ventas_selectDAL</code>, <code>rpt_venta_fecha_DAL</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_eventosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans"><code>Eventos_promotor_selectBO</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/mae_eventosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>Eventos_promotor_selectDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_clientesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans"><code>ctl_detalle_ventas_clientes_selectBO</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_clientesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>ctl_detalle_ventas_clientes_selectDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/Mae_ventasEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de cabecera de venta.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/ctl_detalle_ventasEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de línea de detalle de venta (boleto individual).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/rpt_ventas_selectEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de resumen de ventas para reporte de talón.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Reenvío de boleto por correo electrónico (ReenvioBoletos)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Proyecto/Principal/ReenvioBoletos/vista.aspx
+  ▼
+[UI] vista.Page_Load
+  │  Verifica Session["datosUsuario"] != null → redirige a login si null
+  │  JS: consultarEvento() → POST vista.aspx/mae_eventos_select
+  ▼
+[WebMethod] mae_eventos_select(id_usuariosistema, id_evento, nomEvento, id_temporada, id_Promotor)
+  │  Facade.mae_eventos_select(…) → mae_eventosBO → mae_eventosDAL
+  │  CALL mae_eventos_select / mae_eventos_taquilla_select_v2
+  │  Retorna List&lt;mae_eventosEntity&gt; → combo cmbEventos en el navegador
+  ▼
+  │  El usuario selecciona evento → JS: ventas_select(idEvento)
+  │  POST vista.aspx/ventas_select
+  ▼
+[WebMethod] ventas_select(id_evento, fechaInicio, fechaFin)
+  │  Facade.mae_ventas_select(id_evento, 0, fechaInicio, fechaInicio, 0, …)
+  │  → Mae_ventasBO.mae_ventas_selectBO(…)
+  │  → Mae_ventasDAL.mae_ventas_selectDAL(…)
+  │  CALL mae_ventas_select(id_evento, id_usuarioWeb, fecha1, fecha2, id_promotor, '', 0)
+  │  DataSet → List&lt;Mae_ventasEntity&gt;
+  │  Retorna Mae_ventasEntityInterface { datos, error, numeroError }
+  ▼
+  │  JS: genera tabla con botón "Reenviar"; usuario hace clic → captura id_venta y correo
+  │  JS: EnviarBoletos() → POST vista.aspx/enviar_Boleto
+  ▼
+[WebMethod] enviar_Boleto(to, subject, numVenta, descuento1, metodoPago, id_tipoImprecion)
+  │  id_plantilla = 0 (fijo en esta pantalla)
+  │  Facade.enviar_Boleto(to, subject, numVenta, descuento1, metodoPago, id_tipoImprecion,
+  │                       "", 0, ref _error, ref _numError)
+  ▼
+[BO] Mae_ventasBO.enviar_Boleto(…)
+  │  1. Mae_ventasDAL.ctl_detalle_ventas_selectDAL(numVenta, 1)
+  │     CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)
+  │     Retorna List&lt;ctl_detalle_ventasEntity&gt; (una entrada por boleto)
+  │  2. Por cada detalle:
+  │     a. Acumula datos del evento, zona, asiento, importes.
+  │     b. generarQR(detalle.des_codigoQR, rutaQR) → escribe archivo JPG en Envio_Boletos\
+  │  3. Calcula subtotal, cargo por servicio, descuentos y total.
+  │  4. Arma cuerpo HTML del correo con tabla de boletos e imágenes del evento.
+  │  5. generarPDF(numVenta, sRutaPDF, …) → selecciona plantilla por tipoBoleto_id
+  │     y escribe PDF en Envio_Boletos\boletoNNN.pdf usando iTextSharp.
+  │  6. Adjunta el PDF al MailMessage.
+  │  7. Incrusta imagen de pie (des_ImagenCorreo) como LinkedResource.
+  │  8. Envía via SmtpClient → AWS SES, puerto 587, TLS 1.2.
+  │  9. Si el PDF existe → File.Delete(sRutaPDF).
+  │  En error: setea _numeroError=3, _error=ex.Message;
+  │            registra el error con CALL ctl_ErroresNetPayGuardar('…').
+  ▼
+[WebMethod] retorna Mae_ventasEntityInterface { error, numeroError }
+  ▼
+[JS] Muestra modal de confirmación o error.</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Consulta y preparación de talón (ImprimirTalon)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Proyecto/Principal/ImprimirTalon/vista.aspx
+  ▼
+[UI] vista.Page_Load
+  │  Verifica Session["datosUsuario"] != null
+  │  JS: Evento_select(0) → POST vista.aspx/mae_eventos_select
+  ▼
+[WebMethod] mae_eventos_select(id_promotor)
+  │  Lee Session["datosUsuario"][0].id_usuario
+  │  Facade.Eventos_promotor_select(id_usuario, …) → mae_eventosBO → mae_eventosDAL
+  │  CALL Eventos_promotor_select(id_usuario)
+  │  Retorna mae_eventosEntityInterface
+  ▼
+  │  Usuario selecciona evento + rango de fechas + agrupación (opcion 1=fecha evento, else=fecha venta)
+  │  JS: POST vista.aspx/rpt_ventas_Fecha
+  ▼
+[WebMethod] rpt_ventas_Fecha(evento_id, opcion, fechaInicio, fechaFin)
+  │  Facade.mae_ventas_Fecha_select(evento_id, opcion, fechaInicio, fechaFin, …)
+  │  → Mae_ventasBO.mae_ventas_Fecha_selectBO(…)
+  │  → Mae_ventasDAL.rpt_venta_fecha_DAL(evento_id, opcion, fechaInicio, fechaFin)
+  │    opcion==1 → CALL rpt_ventas_Evento(evento_id, opcion, fechaInicio, fechaFin)
+  │    else      → CALL ventas_fecha_select(evento_id, opcion)
+  │  DataSet → List&lt;rpt_ventas_selectEntity&gt;
+  │  Retorna rpt_ventas_selectEntityInterface
+  ▼
+  │  JS: genera tabla agrupada con totales (gran total al pie).
+  │
+  │  Si usuario hace clic en "PDF" → POST vista.aspx/imprimir_pdf
+  ▼
+[WebMethod] imprimir_pdf(evento_id, opcion, fechaInicio, fechaFin)
+  │  Instancia Mae_ventasDAL directamente (no via Facade).
+  │  Mae_ventasDAL.rpt_venta_fecha_DAL(evento_id, opcion, fechaInicio, fechaFin)
+  │  Si DataSet válido:
+  │    Session["Nombre_archivo"] = "Reporte venta"
+  │    Session["DSImpresion"]    = DS3
+  │    Session["Ruta"]           = "~/Principal/Reportes/rptVenta.rpt"
+  │    return 1
+  │  JS: si retorna 1 → window.open('/Principal/vistaReportePDF/vista.aspx')
+  ▼
+  │  Si usuario hace clic en "Excel detallado" →
+  │    Redirige a /Principal/generaExcel/vista.aspx?_imprimir=ReporteVentasDetalle&evento_idA=…
+  │  Si usuario hace clic en "Excel filtro" →
+  │    Redirige a /Principal/generaExcel/vista.aspx?_imprimir=ReporteVentasFiltro&…</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Servicios al usuario web (gmail.aspx — ejemplo: recuperación de contraseña por SMS)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Sitio web público
+  │  JS: POST gmail.aspx/enviarwhatsappContraseña(numero, numeroPais)
+  ▼
+[WebMethod] enviarwhatsappContraseña(numero, numeroPais)
+  │  Facade.contraseña_usuarioWeb_select(numero, "", …) → obtiene la contraseña del usuario.
+  │  POST https://api.smsmasivos.com.mx/sms/send con:
+  │    message = "TICKETSTAR: Ingrese su password … " + codigo
+  │    numbers = numero
+  │    country_code = numeroPais
+  │    Header apikey = «REDACTADO»
+  │  Retorna responseString (respuesta JSON del proveedor SMS).
+
+  │  JS: POST gmail.aspx/enviarCorreo(correo)
+  ▼
+[WebMethod] enviarCorreo(correo)
+  │  Facade.contraseña_usuarioWeb_select("", correo, …) → obtiene la contraseña.
+  │  Arma MailMessage con HTML de bienvenida + código.
+  │  SmtpClient → host «REDACTADO», puerto 587, credenciales «REDACTADO», EnableSsl=false.
+  │  smtp.Send(mail) → return 1.</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Página de detalle de compra (detalleEnvioC.aspx)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Sitio web público
+  │  GET Proyecto/Principal/pagina/detalleEnvioC.aspx
+  ▼
+[UI] detalleEnvioC.Page_Load
+  │  Lee Session["Usuario_web"] (List&lt;cat_usuariosWebEntity&gt;).
+  │  Si null → Response.Redirect("~/default.aspx").
+  │  Si !IsPostBack → (sin inicialización adicional).
+  │  La página carga detalleEnvioC.1.js y el SDK de Conekta Checkout.</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención: BO/DAL devuelven datos y propagan estado por <code>ref string _error, ref int _numeroError</code>.
+        <code>Facade</code> es la única superficie pública de negocio.
+      </p>
+
+      <!-- 4.1 -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — ReenvioBoletos (<code>vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Principal/ReenvioBoletos/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code>; si null → <code>Response.Redirect("~/Cuentas/login/vista.aspx")</code>.</li>
+            <li>Si <code>!IsPostBack</code>: sin inicialización adicional (el JS carga los eventos al <code>ready</code>).</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> garantiza que la página no sea accesible sin sesión activa.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] ventas_select(int id_evento, string fechaInicio, string fechaFin)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface ventas_select(int, string, string)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_evento</code> (filtro de evento); <code>fechaInicio</code> y <code>fechaFin</code> como strings de fecha.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface { datos:List&lt;Mae_ventasEntity&gt;, error, numeroError }</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Convierte <code>fechaInicio</code> a <code>DateTime</code> con <code>Convert.ToDateTime</code>; usa el mismo valor para ambas fechas.</li>
+            <li><code>Facade.mae_ventas_select(id_evento, 0, fecha, fecha, 0, ref _error, ref _numError)</code>.</li>
+            <li>Devuelve los datos envueltos en la interfaz.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> sin efectos secundarios.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] enviar_Boleto(string to, string subject, int numVenta, string descuento1, string metodoPago, int id_tipoImprecion) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">núcleo del reenvío</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface enviar_Boleto(string, string, int, string, string, int)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>to</code> (correo destino); <code>subject</code> (asunto); <code>numVenta</code> (id_venta); <code>descuento1</code>; <code>metodoPago</code>; <code>id_tipoImprecion</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface { error, numeroError }</code> (sin campo <code>datos</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Fija <code>id_plantilla = 0</code>.</li>
+            <li><code>Facade.enviar_Boleto(to, subject, numVenta, descuento1, metodoPago, id_tipoImprecion, "", 0, ref _error, ref _numError)</code>.</li>
+            <li>Retorna la interfaz con el estado del error.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> provoca el envío de correo con PDF adjunto.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] mae_eventos_select(int id_usuariosistema, int id_evento, string nomEvento, int id_temporada, int id_Promotor)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static mae_eventosEntityInterface mae_eventos_select(int, int, string, int, int)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>mae_eventosEntityInterface { datos:List&lt;mae_eventosEntity&gt;, error, numeroError }</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.mae_eventos_select(id_usuariosistema, id_evento, nomEvento, id_temporada, id_Promotor, 0, …)</code>.</p>
+        </article>
+      </div>
+
+      <!-- 4.2 -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 Capa UI — ImprimirTalon (<code>vista.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Principal/ImprimirTalon/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> igual al patrón estándar: verifica sesión; si <code>!IsPostBack</code> sin inicialización.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] mae_eventos_select(int id_promotor)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static mae_eventosEntityInterface mae_eventos_select(int)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code>; extrae <code>id_usuario</code>.</li>
+            <li><code>Facade.Eventos_promotor_select(id_usuario, ref _error, ref _numError)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] rpt_ventas_Fecha(int evento_id, int opcion, DateTime fechaInicio, DateTime fechaFin)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static rpt_ventas_selectEntityInterface rpt_ventas_Fecha(int, int, DateTime, DateTime)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>rpt_ventas_selectEntityInterface { datos:List&lt;rpt_ventas_selectEntity&gt;, error, numeroError }</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.mae_ventas_Fecha_select(evento_id, opcion, fechaInicio, fechaFin, …)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] imprimir_pdf(int evento_id, int opcion, DateTime fechaInicio, DateTime fechaFin)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int imprimir_pdf(int, int, DateTime, DateTime)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — <code>1</code> si hay datos; <code>0</code> si el DataSet no es válido.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>Mae_ventasDAL</code> directamente: <code>DAL.rpt_venta_fecha_DAL(evento_id, opcion, fechaInicio, fechaFin, …)</code>.</li>
+            <li>Si <code>Facade.Utilerias_DataSetValido(DS3)</code>:
+              <ul class="ml-4 list-disc list-inside">
+                <li><code>Session["Nombre_archivo"] = "Reporte venta"</code>.</li>
+                <li><code>Session["DSImpresion"] = DS3</code>.</li>
+                <li><code>Session["Ruta"] = "~/Principal/Reportes/rptVenta.rpt"</code>.</li>
+                <li><code>return 1</code>.</li>
+              </ul>
+            </li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> llena claves de sesión que <code>vistaReportePDF/vista.aspx</code> consume para renderizar el Crystal Report.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] detalle_ventas_clientes_select()</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static cat_clientesEntityInterface detalle_ventas_clientes_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_detalle_ventas_clientes_select(ref _error, ref _numError)</code>.</p>
+        </article>
+      </div>
+
+      <!-- 4.3 -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Capa UI — gmail.aspx (<code>gmail.aspx.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] enviarwhatsappContraseña(string numero, string numeroPais)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>string</code> (respuesta JSON del proveedor SMS).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>Facade.contraseña_usuarioWeb_select(numero, "", …)</code> → obtiene <code>codigo = dataContra[0].contraseña</code>.</li>
+            <li>Construye payload POST con <code>message</code>, <code>numbers</code>, <code>country_code</code>.</li>
+            <li><code>HttpWebRequest</code> a <code>https://api.smsmasivos.com.mx/sms/send</code> con header <code>apikey</code>.</li>
+            <li>Retorna el cuerpo de la respuesta HTTP.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> envía SMS al número indicado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] enviarwhatsappCodigo(string numero, string codigo, string numeroPais)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>string</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> igual a <code>enviarwhatsappContraseña</code> pero usa el parámetro <code>codigo</code> en lugar de recuperarlo de la base de datos.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] enviarCorreo(string correo)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — <code>1</code> si el correo se envió; lanza excepción en error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>Facade.contraseña_usuarioWeb_select("", correo, …)</code> → <code>codigo</code>.</li>
+            <li>Arma <code>MailMessage</code> con remitente <code>boletos@ticketstar.com.mx</code>, BCC interno, HTML de bienvenida + código.</li>
+            <li><code>SmtpClient</code> → <code>smtp.Send(mail)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] enviarCorreoCodigo(string correo, string codigo)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> igual a <code>enviarCorreo</code> pero usa el parámetro <code>codigo</code>; no consulta la BD.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] eliminarSeccion()</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — siempre <code>1</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Session["Usuario_web"] = null</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] usuarioWeb_guardar(List&lt;cat_usuariosWebEntity&gt; usuarioWeb, int opcion, string correo, string telefono)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — ID del usuario web guardado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["Usuario_web"]</code> para obtener <code>id_usuariosWeb</code> existente.</li>
+            <li>Si <code>opcion==2</code> → <code>Facade.contraseña_usuarioWeb_select("", correo, …)</code>, si no → por <code>telefono</code>.</li>
+            <li><code>Facade.usuarioWeb_guardar(usuarioWeb, id_usuariosWeb, "", …)</code>.</li>
+            <li><code>Facade.usuarioWeb_select(IDusuarioWeb, telefono, correo, …)</code> → actualiza <code>Session["Usuario_web"]</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] usuarioWeb_select(string telefono, string correo, string contraseña)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_usuariosWebEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Si <code>telefono==""</code> y <code>correo==""</code> → lee <code>id_usuariosWeb</code> de <code>Session["Usuario_web"]</code>.</li>
+            <li><code>Facade.contraseña_usuarioWeb_select(telefono, correo, …)</code> → compara <code>contraseña</code>.</li>
+            <li>Si coincide → <code>Facade.usuarioWeb_select(…)</code> y actualiza sesión.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] Seccion_usuario()</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_usuariosWebEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> retorna el contenido de <code>Session["Usuario_web"]</code> envuelto en la interfaz.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] generarSesionEvento(int id_evento)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> igual a <code>mae_eventos_porID_select</code>; además escribe <code>Session["Evento_seleccionado"] = _evento[0]</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] cancelar_venta_temp(int idVentaTemp)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ventas_cancelar_temp(idVentaTemp, 13, …)</code> — cancela la venta temporal de tipo 13.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">Otros WebMethods de gmail.aspx.cs (resumen)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">Facade delegado</th>
+              <th class="px-4 py-2 font-semibold">Efecto</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_enLinea_select(categoria_id)</td><td class="px-4 py-2 font-mono">mae_eventos_enLinea_select</td><td class="px-4 py-2">Lista eventos en línea por categoría.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_select_destacados()</td><td class="px-4 py-2 font-mono">mae_eventos_select_destacados</td><td class="px-4 py-2">Lista eventos destacados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_por_url_select(p_des_url)</td><td class="px-4 py-2 font-mono">mae_eventos_por_url_select</td><td class="px-4 py-2">Evento por URL amigable; guarda en <code>Session["Evento_seleccionado"]</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_preguntas_frecuentes_select(evento_id)</td><td class="px-4 py-2 font-mono">cat_PreguntasFrecuentes_evento_select</td><td class="px-4 py-2">Preguntas frecuentes del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">funciones_evento_select(id_evento)</td><td class="px-4 py-2 font-mono">funciones_evento_enLinea_select</td><td class="px-4 py-2">Funciones disponibles en línea.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">funciones_evento_taquilla_select(id_evento)</td><td class="px-4 py-2 font-mono">funciones_evento_enTaquilla_select</td><td class="px-4 py-2">Funciones disponibles en taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_patrocinadores_selectActivos()</td><td class="px-4 py-2 font-mono">cat_patrocinadores_selectActivos</td><td class="px-4 py-2">Patrocinadores activos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_eventos_paquete_select(id)</td><td class="px-4 py-2 font-mono">ctl_eventos_paquete_select</td><td class="px-4 py-2">Eventos del paquete/abono.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_carrusel_eventos_select()</td><td class="px-4 py-2 font-mono">ctl_carrusel_eventos_select</td><td class="px-4 py-2">Carrusel de eventos para el sitio.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">favoritos_select()</td><td class="px-4 py-2 font-mono">cat_favoritos_select</td><td class="px-4 py-2">Favoritos del usuario web en sesión.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">favoritos_guardar(statusFavorito, id_evento)</td><td class="px-4 py-2 font-mono">cat_favoritos_guardar</td><td class="px-4 py-2">Guarda/quita favorito.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">correo_notificaciones_guardar(correo)</td><td class="px-4 py-2 font-mono">cat_correo_notificaciones_guardar</td><td class="px-4 py-2">Registra correo de notificaciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">usuarioWeb_select_Confirmar(telefono, correo)</td><td class="px-4 py-2 font-mono">contraseña_usuarioWeb_select + usuarioWeb_select</td><td class="px-4 py-2">Confirma existencia del usuario sin requerir contraseña.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.4 -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.4 Capa BO — <code>Mae_ventasBO</code> (métodos de entrega)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">void enviar_Boleto(string to, string subject, int numVenta, string descuento1, string metodoPago, int id_tipoImprecion, string contraseña, int id_plantilla, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/mobileBO/Mae_ventasBO.cs</code></p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Define rutas de archivo temporal: <code>Envio_Boletos\boletoNNN.pdf</code> y <code>Envio_Boletos\QR_NNN.jpg</code>.</li>
+            <li><code>Mae_ventasDAL.ctl_detalle_ventas_selectDAL(numVenta, 1)</code> → <code>List&lt;ctl_detalle_ventasEntity&gt;</code>.</li>
+            <li>Itera cada detalle: acumula <code>nomEvento</code>, <code>sPresentacion</code>, <code>sRecinto</code>, <code>sAsiento</code>, subtotales e imagen de pie; determina <code>iPlantilla</code>.</li>
+            <li>Para cada detalle llama <code>generarQR(detalle.des_codigoQR, rutaQR)</code> → escribe PNG en disco.</li>
+            <li>Determina cargo de servicio según <code>id_tipoServicio</code> (1 = porcentaje, otro = monto fijo) y <code>id_tipoVenta</code> (1 = efectivo, 2 = tarjeta, otro = genérico).</li>
+            <li>Calcula <code>total = iSubtotal + iServicio - iDescuentos</code>.</li>
+            <li>Si <code>contraseña == "«REDACTADO»"</code> e <code>id_tipoImprecion == 5</code> → agrega encabezado especial de paquete/abono.</li>
+            <li>Arma HTML completo del correo (tabla de boletos, detalle de compra, totales, imagen de pie incrustada como <code>LinkedResource</code>).</li>
+            <li><code>generarPDF(numVenta, sRutaPDF, …)</code> → selecciona variante de plantilla y escribe el PDF.</li>
+            <li>Si el PDF existe → lo adjunta al <code>MailMessage</code>.</li>
+            <li>Envía con <code>SmtpClient</code> a AWS SES, TLS 1.2, puerto 587.</li>
+            <li>Si el PDF existe → <code>File.Delete(sRutaPDF)</code>.</li>
+            <li>En <code>catch</code> → <code>_numeroError=3</code>, registra en <code>CALL ctl_ErroresNetPayGuardar('…')</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> escribe archivos temporales en <code>Envio_Boletos\</code>; los elimina después del envío.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">void enviar_BoletoWhatsappBO(string telefonowhatsapp, …, int id_plantilla, …)</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> mismo flujo que <code>enviar_Boleto</code> pero orientado a WhatsApp. El <code>MailMessage</code> se construye pero no se envía por SMTP; el PDF queda en disco (la eliminación está comentada).</p>
+          <p class="mt-1 text-sm"><strong>Diferencia clave:</strong> no borra el PDF generado (permite que otro proceso lo tome vía URL o API externa).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">void enviar_BoletoWhatsappBBO(string telefonowhatsapp, …)</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> variante simplificada de <code>enviar_BoletoWhatsappBO</code> sin soporte de plantilla explícita ni cálculo de servicio detallado. Usa siempre <code>id_plantilla = detalle.id_plantilla</code>. El PDF tampoco se elimina.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">string ver_Boleto(string correo, int numVenta, string metodoPago, int id_tipoImprecion, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> ruta del PDF en disco, o cadena vacía si falla.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>ctl_detalle_ventas_selectDAL(numVenta, id_tipoImprecion)</code>.</li>
+            <li>Por cada detalle: extrae <code>iEvento</code>, <code>iPlantilla</code>, <code>date</code>; llama <code>generarQR(…)</code>.</li>
+            <li><code>generarPDF(…)</code>.</li>
+            <li>Si el PDF existe → retorna <code>sRutaPDF</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> deja el PDF en disco (no lo elimina); el llamador es responsable de servirlo.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">string ver_Boleto_Wsp(string correo, int numVenta, string metodoPago, int id_tipoImprecion, bool eliminar, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> ruta del PDF.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> igual a <code>ver_Boleto</code> con la opción <code>eliminar</code> (cuando <code>true</code> elimina el PDF antes de regenerarlo).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">void generarPDF(int numVenta, string rutaPDF, string numTransaccion, string correo, string fechaCompra, string metodoPago, List&lt;ctl_detalle_ventasEntity&gt; _ds, int id_evento, int id_plantilla, string des_boleto, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>ctl_evento_plantillas_selectBO(id_evento, id_plantilla, …)</code> → obtiene <code>tipoBoleto_id</code>.</li>
+            <li>Según <code>tipoBoleto_id</code>: <code>3</code> o <code>6</code> → <code>generarPDF_tamaño_karnet_Vertical</code>; <code>7</code> o <code>9</code> → <code>generarPDF_tamaño_karnet_horizontar</code>; cualquier otro → genera PDF estándar con iTextSharp (<code>Document</code>, <code>PdfWriter</code>), incrusta imágenes de plantilla, datos del boleto, código QR y logos de cliente.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> escribe el archivo en <code>rutaPDF</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">void generarQR(string sCodigo, string rutaQR)</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>QrEncoder(ErrorCorrectionLevel.H).Encode(sCodigo)</code>.</li>
+            <li><code>GraphicsRenderer</code> con módulos de 5 px y zona tranquila de 2 módulos.</li>
+            <li><code>renderer.WriteToStream(…, ImageFormat.Png, stream)</code> — escribe PNG en <code>rutaQR</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Stream GetStreamFile(string filePath)</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> abre <code>FileStream</code> en <code>filePath</code>; copia a <code>MemoryStream</code>; retorna el <code>MemoryStream</code> (para adjuntar al correo sin mantener el archivo abierto).</p>
+        </article>
+      </div>
+
+      <!-- 4.5 -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.5 Capa BO — métodos de consulta (<code>Mae_ventasBO</code>, <code>mae_eventosBO</code>, <code>cat_clientesBO</code>)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método BO</th>
+              <th class="px-4 py-2 font-semibold">Parámetros</th>
+              <th class="px-4 py-2 font-semibold">SP invocado (DAL)</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_selectBO</td><td class="px-4 py-2">id_evento, id_usuarioWeb, fechaInicio, fechaFin, id_promotor</td><td class="px-4 py-2 font-mono">CALL mae_ventas_select(id_evento, id_usuarioWeb, fecha1, fecha2, id_promotor, '', 0)</td><td class="px-4 py-2 font-mono">List&lt;Mae_ventasEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_Fecha_selectBO</td><td class="px-4 py-2">id_evento, opcion, fechaInicio, fechaFin</td><td class="px-4 py-2 font-mono">opcion==1: CALL rpt_ventas_Evento(…), else: CALL ventas_fecha_select(id_evento, opcion)</td><td class="px-4 py-2 font-mono">List&lt;rpt_ventas_selectEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Eventos_promotor_selectBO</td><td class="px-4 py-2">id_usuario</td><td class="px-4 py-2 font-mono">CALL Eventos_promotor_select(id_usuario)</td><td class="px-4 py-2 font-mono">List&lt;mae_eventosEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_clientes_selectBO</td><td class="px-4 py-2">(ninguno)</td><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_clientes_select()</td><td class="px-4 py-2 font-mono">List&lt;cat_clientesEntity&gt;</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
+        Todos siguen el patrón BO estándar: llaman al DAL, validan con <code>Utilerias_DataSetValido</code>, proyectan con LINQ a <code>List&lt;Entity&gt;</code> y capturan excepciones propagando <code>_numeroError=3</code>.
+      </p>
+
+      <!-- 4.6 -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.6 Capa DAL — métodos principales</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">List&lt;ctl_detalle_ventasEntity&gt; ctl_detalle_ventas_selectDAL(int id_venta, int id_tipoImprecion, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón A (MySqlDataReader, lectura por ordinal). Mapea 56 columnas a <code>ctl_detalle_ventasEntity</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_detalle_ventasEntity&gt;</code>; <code>null</code> en error.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">DataSet mae_ventas_selectDAL(int id_evento, int id_usuarioWeb, DateTime fechaInicio, DateTime fechaFin, int id_promotor, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL mae_ventas_select(id_evento, id_usuarioWeb, 'yyyy/MM/dd', 'yyyy/MM/dd', id_promotor, '', 0)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón B (MySqlDataAdapter + DataSet). El BO convierte a <code>List&lt;Mae_ventasEntity&gt;</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">DataSet rpt_venta_fecha_DAL(int evento_id, int opcion, DateTime fechaInicio, DateTime fechaFin, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong></p>
+          <ul class="mt-1 text-sm list-disc list-inside text-slate-700">
+            <li>Si <code>opcion==1</code>: <code>CALL rpt_ventas_Evento(evento_id, opcion, 'yyyy/MM/dd', 'yyyy/MM/dd')</code></li>
+            <li>Otro: <code>CALL ventas_fecha_select(evento_id, opcion)</code></li>
+          </ul>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón B.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidades</h3>
+
+      <div class="mt-4 space-y-6">
+        <div>
+          <h4 class="font-semibold text-slate-800 mb-2"><code>Mae_ventasEntity</code> — cabecera de venta</h4>
+          <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                <tr><td class="px-4 py-2 font-mono">Id_venta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Identificador de la venta (número de transacción).</td></tr>
+                <tr><td class="px-4 py-2 font-mono">Id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Evento al que pertenece.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">Des_correoEnvioBoletos</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Correo al que se enviaron los boletos originalmente.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">fecha_registro</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Fecha de registro de la venta.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">num_totalMoneda</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Total formateado como moneda.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_tipoventa</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción del tipo de venta (taquilla, en línea, etc.).</td></tr>
+                <tr><td class="px-4 py-2 font-mono">opc_venta</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Estado de la venta.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">transaccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Número de transacción con formato <code>00000000#</code>.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">nom_usuario</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del usuario que registró la venta.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-semibold text-slate-800 mb-2"><code>ctl_detalle_ventasEntity</code> — boleto individual</h4>
+          <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                <tr><td class="px-4 py-2 font-mono">id_venta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a la venta.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_codigoQR</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Cadena que se codifica en el QR del boleto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">nom_evento, des_fechaEvento, des_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Datos del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_zona, nom_seccion, cod_svg_seccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Ubicación en el recinto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">precio_venta</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Precio del boleto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">num_Servicio, num_Servicio_efectivo, num_Servicio_tarjeta</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Porcentaje o monto del cargo por servicio según modalidad.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">id_tipoServicio</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = porcentaje sobre precio; otro = monto fijo.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">id_tipoVenta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = efectivo; 2 = tarjeta; otro = genérico.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">valor_descuentoDetalle</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Descuento aplicado al boleto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_ImagenEscritorio</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Ruta relativa de imagen de cabecera del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_ImagenCorreo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Ruta relativa de imagen de pie del evento (se incrusta en el correo).</td></tr>
+                <tr><td class="px-4 py-2 font-mono">id_plantilla</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID de plantilla gráfica del boleto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">id_tipoEvento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=función, 2=paquete, 3=abono.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_FechaRegistro</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Fecha de compra formateada.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_boleto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción del boleto.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="font-semibold text-slate-800 mb-2"><code>rpt_ventas_selectEntity</code> — resumen de ventas para talón</h4>
+          <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                <tr><td class="px-4 py-2 font-mono">evento_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ID del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del evento.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">des_zona</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Zona.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">tipo_boleto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Tipo de boleto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">tipo_promocion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Tipo de promoción aplicada.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">precio_boleto</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2">Precio unitario.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">total_boletos</td><td class="px-4 py-2">Int64</td><td class="px-4 py-2">Cantidad de boletos vendidos.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">total_compra</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2">Importe bruto.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">descuento</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2">Total de descuentos.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">total_pagar</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2">Importe neto a pagar.</td></tr>
+                <tr><td class="px-4 py-2 font-mono">fecha_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Fecha del evento (para agrupación por <code>opcion==1</code>).</td></tr>
+                <tr><td class="px-4 py-2 font-mono">fecha_registro</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Fecha de venta (para agrupación por <code>opcion!=1</code>).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Stored Procedures</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">Llamada</th>
+              <th class="px-4 py-2 font-semibold">Parámetros de entrada</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_select_v3J</td><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)</td><td class="px-4 py-2">id_venta, id_tipoImprecion</td><td class="px-4 py-2">Retorna todos los boletos de una venta con datos del evento, zona, QR, plantilla e imágenes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_select</td><td class="px-4 py-2 font-mono">CALL mae_ventas_select(id_evento, id_usuarioWeb, fecha1, fecha2, id_promotor, '', 0)</td><td class="px-4 py-2">filtros de evento, usuario web, fechas, promotor</td><td class="px-4 py-2">Cabeceras de ventas filtradas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_Evento</td><td class="px-4 py-2 font-mono">CALL rpt_ventas_Evento(evento_id, opcion, fechaInicio, fechaFin)</td><td class="px-4 py-2">evento, opción de agrupación, rango de fechas</td><td class="px-4 py-2">Resumen de ventas agrupado por fecha de evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ventas_fecha_select</td><td class="px-4 py-2 font-mono">CALL ventas_fecha_select(evento_id, opcion)</td><td class="px-4 py-2">evento, opción</td><td class="px-4 py-2">Resumen de ventas agrupado por fecha de venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Eventos_promotor_select</td><td class="px-4 py-2 font-mono">CALL Eventos_promotor_select(id_usuario)</td><td class="px-4 py-2">id del usuario promotor</td><td class="px-4 py-2">Lista de eventos asociados al promotor/usuario.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_clientes_select</td><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_clientes_select()</td><td class="px-4 py-2">(ninguno)</td><td class="px-4 py-2">Clientes con detalle de ventas para el combo de filtro.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ErroresNetPayGuardar</td><td class="px-4 py-2 font-mono">CALL ctl_ErroresNetPayGuardar('mensaje')</td><td class="px-4 py-2">mensaje de excepción</td><td class="px-4 py-2">Registra errores de la capa BO para diagnóstico.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2"><code>Session["datosUsuario"]</code> nula al cargar <code>ReenvioBoletos</code> o <code>ImprimirTalon</code></td><td class="px-4 py-2"><code>Page_Load</code> redirige a <code>~/Cuentas/login/vista.aspx</code> antes de que el JS haga alguna petición.</td></tr>
+            <tr><td class="px-4 py-2"><code>Session["Usuario_web"]</code> nula al cargar <code>detalleEnvioC.aspx</code></td><td class="px-4 py-2"><code>Page_Load</code> redirige a <code>~/default.aspx</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code>ventas_select</code> con <code>fechaInicio</code> igual a <code>fechaFin</code></td><td class="px-4 py-2">El SP recibe el mismo valor para ambas fechas; retorna ventas del día exacto.</td></tr>
+            <tr><td class="px-4 py-2"><code>id_plantilla == 0</code> en <code>enviar_Boleto</code></td><td class="px-4 py-2">El BO usa <code>detalle.id_plantilla</code> (plantilla del evento); no falla.</td></tr>
+            <tr><td class="px-4 py-2"><code>contraseña == "«REDACTADO»"</code> con <code>id_tipoImprecion == 5</code></td><td class="px-4 py-2">El encabezado del correo muestra el mensaje de paquete/abono sin las credenciales del usuario.</td></tr>
+            <tr><td class="px-4 py-2">Ningún boleto encontrado para <code>numVenta</code></td><td class="px-4 py-2"><code>ctl_detalle_ventas_selectDAL</code> retorna lista vacía; el <code>foreach</code> no ejecuta; el PDF no se genera; el correo se envía vacío sin adjunto.</td></tr>
+            <tr><td class="px-4 py-2">El PDF temporal no existe al intentar adjuntarlo</td><td class="px-4 py-2">La condición <code>File.Exists(sRutaPDF)</code> es <code>false</code>; el correo se envía sin adjunto.</td></tr>
+            <tr><td class="px-4 py-2"><code>rpt_venta_fecha_DAL</code> con DataSet vacío en <code>imprimir_pdf</code></td><td class="px-4 py-2"><code>Utilerias_DataSetValido</code> retorna <code>false</code>; el método retorna <code>0</code>; el JS muestra mensaje de error.</td></tr>
+            <tr><td class="px-4 py-2">Fallo de SMTP en <code>enviar_Boleto</code></td><td class="px-4 py-2">El <code>catch</code> setea <code>_error</code> y <code>_numeroError=3</code>; guarda el mensaje en <code>ctl_ErroresNetPayGuardar</code>; el PDF ya fue eliminado del disco si la eliminación se ejecutó antes del envío.</td></tr>
+            <tr><td class="px-4 py-2">Proveedor SMS no disponible en <code>enviarwhatsappContraseña</code></td><td class="px-4 py-2">El <code>catch</code> lanza <code>ApplicationException</code> con el mensaje de error; el WebMethod no retorna un error estructurado sino que propaga la excepción.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Canal de entrega:</strong> <code>enviar_BoletoWhatsapp</code> y <code>enviar_BoletoWhatsappB</code> generan el PDF pero no lo envían por canal WhatsApp real (el bloque de envío está incompleto). Conectar con Twilio o con api.smsmasivos.com.mx/whatsapp completaría el flujo.</li>
+        <li><strong>Plantillas de correo:</strong> la estructura HTML del correo de boleto está embebida en <code>enviar_Boleto</code>. Externalizarla a una tabla de plantillas (ya existe <code>id_plantilla</code> para el PDF) permitiría personalización por evento sin recompilar.</li>
+        <li><strong>Formato de PDF:</strong> <code>generarPDF</code> ramifica por <code>tipoBoleto_id</code>. Agregar nuevos tipos (ej. <code>tipoBoleto_id == 10</code>) requiere añadir una rama <code>else if</code> e implementar el método correspondiente siguiendo el patrón de <code>generarPDF_tamaño_karnet_Vertical</code>.</li>
+        <li><strong>Exportación Excel:</strong> el botón "Excel detallado" redirige a <code>generaExcel/vista.aspx</code> con los parámetros en la URL. El módulo <code>generaExcel</code> es el punto de extensión para cambiar el formato o agregar columnas al reporte.</li>
+        <li><strong>Reportes Crystal:</strong> las claves de sesión <code>Session["DSImpresion"]</code>, <code>Session["Ruta"]</code> y <code>Session["Nombre_archivo"]</code> son el contrato con <code>vistaReportePDF/vista.aspx</code>. Agregar nuevos reportes implica definir una nueva ruta <code>.rpt</code> y llenar el DataSet correspondiente antes de redirigir.</li>
+        <li><strong>Módulo <code>imprimirduro.aspx</code>:</strong> la lógica de impresión directa ESC/POS a impresora ticketera está completamente comentada en el code-behind. El archivo existe como punto de extensión para implementar impresión directa sin generar PDF.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Entrega de Boletos — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

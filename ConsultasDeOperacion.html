@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Consultas de Operacion y Transacciones · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Consultas de Operación y Transacciones</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Herramientas para consultar, auditar y gestionar el estado de ventas y transacciones registradas
+        en el sistema administrador TicketStar: búsqueda por filtros, cancelación de boletos, consulta
+        por procesador de pago (NetPay, Aplazo, Conekta/link de pago), monitoreo de transacciones en
+        proceso y reenvío de boletos.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">NetPay · Aplazo · Conekta</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Provee al operador administrativo las herramientas para <strong>consultar, auditar y gestionar</strong> el
+        estado de las ventas y transacciones registradas en el sistema. Las responsabilidades del módulo son:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Buscar ventas por evento, rango de fechas, promotor, código QR o número de venta.</li>
+        <li>Ver el detalle de boletos de cada venta (zona, sección, acceso, precios, QR).</li>
+        <li>Cancelar una venta completa o boletos individuales, registrando la observación y el usuario que cancela.</li>
+        <li>Reenviar el boleto en PDF al comprador por correo electrónico o WhatsApp.</li>
+        <li>Consultar las transacciones registradas por cada procesador de pago (NetPay, Aplazo, Conekta/link pago) con sus referencias y estados.</li>
+        <li>Regenerar la venta definitiva a partir de una sesión de pago temporal de NetPay.</li>
+        <li>Iniciar y consultar la solicitud de devolución ante Aplazo para transacciones pagadas.</li>
+        <li>Modificar datos de una venta (método de pago, fecha, estado).</li>
+        <li>Monitorear transacciones en proceso (boletos reservados pendientes de confirmación de pago).</li>
+        <li>Generar boleto duro a partir de la plantilla del evento.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacion/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla principal de consulta de ventas con QR, cancelaciones y WhatsApp.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacion/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans">WebMethods: <code>ventas_select</code>, <code>enviar_Boleto</code>, <code>ventas_cancelar</code>, <code>cancelarPorBoleto</code>, <code>SendPDF</code>, <code>CancelarTransaccionAplazo</code>, y otros.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacion/operacionUsuario.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Vista alternativa de consulta de ventas por usuario/promotor.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacion/operacionUsuario.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans">WebMethods: <code>ventas_select</code>, <code>enviar_Boleto</code>, <code>usuarioWeb</code>, <code>detalleVenta</code>, <code>ventas_cancelar</code>, y otros.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacionClientes/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Vista de consulta de ventas orientada a clientes; sin code-behind propio — comparte lógica via AJAX.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacionProcesadoresPago/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla de consulta por procesador de pago.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaOperacionProcesadoresPago/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans">WebMethods: <code>ctl_transactionNetPay_select</code>, <code>ctl_ventasaplazo_select</code>, <code>GenerarVentasNetpay</code>, <code>CancelarTransaccionAplazo</code>, y otros.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaLinkPago/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Pantalla de consulta de links de pago (Conekta/Stripe).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/ConsultaLinkPago/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans">WebMethods: <code>ctl_linkPago_select</code>, <code>mae_eventos_select</code>, <code>imprimir_pdf</code>, <code>cancelar</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/transaccionesEnproceso/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans">Un WebMethod: <code>transacciones_proceso_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Punto único de acceso: expone todos los métodos de consulta y acción invocados por el code-behind.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Mae_ventasBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de negocio: consulta, proyección DataSet→Entity, coordinación de envío de boleto.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/mae_eventosBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans"><code>transacciones_proceso_selectBO</code> — recupera transacciones en proceso.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/Mae_ventasDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso a MySQL para ventas, transacciones NetPay/Aplazo, link pago, cancelaciones.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/mae_eventosDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans"><code>transacciones_proceso_selectDAL</code> — llama SP <code>sp_transacciones_proceso</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/Mae_ventasEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de venta con boletos.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/ctl_linkpagoEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de link de pago.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/ctl_ordenesProcesadoresPagoEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de orden por procesador de pago.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/datos_transactionNetPayEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de transacción NetPay.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/Referencias_AplazoEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de referencia Aplazo.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Consulta de ventas (ConsultaOperacion/vista.aspx)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX jQuery -> vista.aspx/ventas_select
+  v
+[UI WebMethod] vista.ventas_select(id_evento, id_usuarioWeb, fechaInicio, fechaFin, id_promotor, codigoQr, id_venta)
+  | Parsea fechas con DateTime.ParseExact("dd/MM/yyyy", "en-CA")
+  v
+[Facade] mae_ventas_select_qr(id_evento, id_usuarioWeb, fechaInicio, fechaFin, id_promotor, codigoQr, id_venta)
+  v
+[BO] Mae_ventasBO.mae_ventas_select_qrBO(...)
+  | llama DAL
+  v
+[DAL] Mae_ventasDAL.mae_ventas_select_qrDAL(...)
+  | CALL mae_ventas_select(id_evento, id_usuarioWeb, 'yyyy/MM/dd', 'yyyy/MM/dd', id_promotor, codigoQr, id_venta)
+  v
+[BD MySQL] SP mae_ventas_select -> DataSet
+  v
+[BO] Utilerias_DataSetValido -> proyecta con LINQ a List&lt;Mae_ventasEntity&gt;
+  v
+[UI] Mae_ventasEntityInterface { datos, error, numeroError } -> JSON al cliente</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Cancelación de venta completa</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX -> vista.aspx/ventas_cancelar
+  v
+[UI WebMethod] ventas_cancelar(id_venta, observacion)
+  | Lee usuario de Session["datosUsuario"][0].id_usuario
+  v
+[Facade] ventas_cancelar(id_venta, id_usuario, observacion)
+  v
+[BO] Mae_ventasBO.mae_ventas_cancelarBO(...)
+  v
+[DAL] Mae_ventasDAL.mae_ventas_cancelarDAL(...)
+  | CALL mae_ventas_cancelar(id_venta, id_usuario, 'observacion')
+  v
+[BD MySQL] SP mae_ventas_cancelar -> DataSet con columna v_opc_acceso
+  v
+[BO] proyecta Mae_ventasEntity { opc_acceso }
+  v
+[UI] Mae_ventasEntityInterface -> JSON al cliente</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Cancelación por boleto individual</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX -> vista.aspx/cancelarPorBoleto
+  v
+[UI WebMethod] cancelarPorBoleto(id_detalleVenta, observacion)
+  | Lee usuario de Session["datosUsuario"][0].id_usuario
+  v
+[Facade] detalle_ventas_cancelar(id_detalleVenta, id_usuario, observacion)
+  v
+[BO] Mae_ventasBO.ctl_detalle_ventas_cancelarBO(...)
+  v
+[DAL] Mae_ventasDAL.ctl_detalle_ventas_cancelarDAL(...)
+  | CALL ctl_detalle_ventas_cancelar(id_detalleVenta, id_usuario, 'observacion')
+  v
+[BD MySQL] SP ctl_detalle_ventas_cancelar -> DataSet con v_opc_acceso
+  v
+[UI] Mae_ventasEntityInterface -> JSON al cliente</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Consulta de transacciones NetPay (ConsultaOperacionProcesadoresPago)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX -> vista.aspx/ctl_transactionNetPay_select
+  v
+[UI WebMethod] ctl_transactionNetPay_select(id_evento, id_usuarioWeb, fechaInicio, fechaFin)
+  | Parsea fechas con DateTime.ParseExact("dd/MM/yyyy", "en-CA")
+  v
+[Facade] ctl_transactionNetPay_select(...)
+  v
+[BO] Mae_ventasBO.ctl_transactionNetPay_selectBO(...)
+  v
+[DAL] Mae_ventasDAL.ctl_transactionNetPay_selectDAL(...)
+  | CALL ctl_transactionNetPay_select(id_evento, 'usuarioWeb', 'yyyy/MM/dd', 'yyyy/MM/dd')
+  v
+[BD MySQL] SP ctl_transactionNetPay_select -> DataSet
+  v
+[BO] proyecta a List&lt;datos_transactionNetPayEntity&gt;
+  v
+[UI] datos_transactionNetPayEntityInterface -> JSON al cliente</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Cancelación/devolución Aplazo</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX async -> vista.aspx/CancelarTransaccionAplazo
+  v
+[UI WebMethod async] CancelarTransaccionAplazo(id_venta, observacion)
+  | 1. Lee claves de Web.config: URL_checkout_aplazo, merchantId_aplazo, apiToken_aplazo
+  | 2. POST https://api.aplazo.{env}/api/auth -> obtiene token Authorization
+  | 3. Facade.ctl_ventasaplazoreferencia_selectBO(id_venta) -> id_referencia, amount, observacion_cancelacion
+  | 4. POST https://merchant.aplazo.{env}/api/loan/refund-from-cart con cartId, totalAmount, reason
+  | 5. Deserializa respuesta en respuestaSolicitudDevolucionAplazoEntity
+  | 6. Si refundStatus == "REJECTED" -> retorna error
+  | 7. Facade.ctl_respuestaSolicitudDevolucionAplazoguardar(net2) -> persiste respuesta
+  v
+[Facade] ctl_ventasaplazoreferencia_selectBO(id_venta)
+  v
+[BO] Mae_ventasBO.ctl_ventasaplazoreferencia_selectBO(...)
+  v
+[DAL] Mae_ventasDAL.ctl_ventasaplazoreferencia_selectDAL(id_venta)
+  | CALL ctl_ventasaplazoreferencia_select(id_venta)
+  v
+[BD MySQL] SP -> amount, id_referencia, observacion_cancelacion
+  v
+[Facade] ctl_respuestaSolicitudDevolucionAplazoguardar(entity)
+  v
+[BO] Mae_ventasBO.ctl_respuestaSolicitudDevolucionAplazoguardarBO(...)
+  v
+[DAL] Mae_ventasDAL.ctl_respuestaSolicitudDevolucionAplazoguardarDAL(...)
+  | CALL ctl_respuestaSolicitudDevolucionAplazoGuardar(refundId, merchantId, 'cartId', 'refundStatus', ...)
+  v
+[BD MySQL] persiste la respuesta de Aplazo</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.6 Regenerar venta desde sesión NetPay temporal</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX -> vista.aspx/GenerarVentasNetpay
+  v
+[UI WebMethod] GenerarVentasNetpay(sessionId, id_ventaTemp)
+  | 1. Facade.Mae_ventas_validar_generaVentaNetpay(id_ventaTemp) -> verifica disponibilidad de asientos
+  | 2. Si lista > 0 -> retorna error "lugares ocupados"
+  | 3. Construye ctl_transactionNetPayEntity { data.sessionId, Event="sessionLink.paid" }
+  | 4. Facade.GenerarVentasNetpay(net) -> genera la venta definitiva
+  v
+[Facade] Mae_ventas_validar_generaVentaNetpay(id_ventaTemp)
+  v
+[BO] Mae_ventasBO.Mae_ventas_validar_generaVentaNetpayBO(...)
+  v
+[DAL] Mae_ventasDAL.Mae_ventas_validar_generaVentaNetpayDAL(id_ventaTemp)
+  | CALL Mae_ventas_validar_generaVentaNetpay(id_ventaTemp)
+  v
+[BD MySQL] SP -> filas con "1" si el lugar ya esta ocupado
+  v
+[Facade] GenerarVentasNetpay(net)
+  v
+[BO] Mae_ventasBO.GenerarVentasNetpay(net)
+  v
+[DAL] Mae_ventasDAL.GenerarVentasNetpay(net, ref correo) -> id_venta
+  v
+[UI] Mae_ventasEntityInterface { datos=[Id_venta] } -> JSON</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.7 Transacciones en proceso</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX -> vista.aspx/transacciones_proceso_select
+  v
+[UI WebMethod] transacciones_proceso_select()
+  v
+[Facade] transacciones_proceso_select()
+  v
+[BO] mae_eventosBO.transacciones_proceso_selectBO()
+  v
+[DAL] mae_eventosDAL.transacciones_proceso_selectDAL()
+  | CALL sp_transacciones_proceso()
+  v
+[BD MySQL] SP -> id_evento, nom_evento, fecha_evento, cod_svg_seccion, fec_registro, minutosRestantes, COUNT
+  v
+[UI] mae_eventosEntityInterface { datos, error, numeroError } -> JSON</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.8 Consulta de link de pago (ConsultaLinkPago)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  | POST AJAX -> vista.aspx/ctl_linkPago_select
+  v
+[UI WebMethod] ctl_linkPago_select(evento_id, fechaInicio, fechaFin)
+  v
+[Facade] ctl_linkPago_select(id_evento, fechaInicio, fechaFin)
+  v
+[BO] Mae_ventasBO.ctl_linkPago_selectBO(...)
+  v
+[DAL] Mae_ventasDAL.ctl_linkPago_selectDAL(evento_id, fechaInicio, fechaFin)
+  | CALL ctl_linkPago_select(evento_id, 'yyyy/MM/dd', 'yyyy/MM/dd')
+  v
+[BD MySQL] SP -> id, id_referencia, id_venta, fecha_registro, vigencia_horas, des_estatus_link, datos_cliente
+  v
+[BO] proyecta a List&lt;ctl_linkpagoEntity&gt;
+  v
+[UI] ctl_linkpagoEntityInterface -> JSON</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención: los WebMethods son <code>static</code>, reciben parámetros del cliente y
+        devuelven una entidad de interfaz <code>{ datos, error, numeroError }</code>. Los métodos de BO/DAL
+        reciben <code>ref string _error, ref int _numeroError</code>. La Facade es el único punto público de
+        negocio; los BO son <code>internal</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — ConsultaOperacion/vista.aspx.cs</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ventas_select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface ventas_select(int id_evento, int id_usuarioWeb, string fechaInicio, string fechaFin, int id_promotor, string codigoQr, int id_venta)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_evento</code> (0=todos), <code>id_usuarioWeb</code> (0=todos), <code>fechaInicio</code>/<code>fechaFin</code> en formato <code>dd/MM/yyyy</code>, <code>id_promotor</code> (0=todos), <code>codigoQr</code> (cadena vacía=sin filtro), <code>id_venta</code> (0=todos).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code> con lista de ventas y estados de error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Parsea fechas con <code>DateTime.ParseExact("dd/MM/yyyy", "en-CA")</code> → <code>Facade.mae_ventas_select_qr(...)</code> → empaqueta resultado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">enviar_Boleto <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface enviar_Boleto(string to, string subject, int numVenta, string descuento1, string metodoPago, int id_tipoImprecion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code> (solo <code>error</code>/<code>numeroError</code>; sin <code>datos</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Llama <code>Facade.enviar_Boleto(to, subject, numVenta, ..., id_plantilla=0)</code>. Genera PDF del boleto y lo envía por SMTP.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ventas_cancelar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface ventas_cancelar(int id_venta, string observacion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code> con <code>opc_acceso</code> del SP.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Obtiene <code>id_usuario</code> de <code>Session["datosUsuario"][0].id_usuario</code> → <code>Facade.ventas_cancelar(id_venta, id_usuario, observacion)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cancelarPorBoleto <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface cancelarPorBoleto(int id_detalleVenta, string observacion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code> con <code>opc_acceso</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Lee <code>id_usuario</code> de sesión → <code>Facade.detalle_ventas_cancelar(id_detalleVenta, id_usuario, observacion)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">CancelarTransaccionAplazo <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)] async</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static async Task&lt;respuestaSolicitudDevolucionAplazoEntity&gt; CancelarTransaccionAplazo(int id_venta, string observacion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>respuestaSolicitudDevolucionAplazoEntity</code> con <code>refundStatus</code>, <code>refundId</code>, <code>error</code>, <code>numeroError</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>URL_checkout_aplazo</code>, <code>merchantId_aplazo</code>, <code>apiToken_aplazo</code> de <code>ConfigurationManager.AppSettings</code>.</li>
+            <li>POST a <code>https://api.aplazo.{env}/api/auth</code> → obtiene <code>AuthorizationAplazoEntity.Authorization</code>.</li>
+            <li>Llama <code>Facade.ctl_ventasaplazoreferencia_selectBO(id_venta)</code> → <code>id_referencia</code>, <code>amount</code>, <code>observacion_cancelacion</code>.</li>
+            <li>POST a <code>https://merchant.aplazo.{env}/api/loan/refund-from-cart</code> con <code>cartId</code>, <code>totalAmount</code>, <code>reason</code>.</li>
+            <li>Si <code>refundStatus == "REJECTED"</code> → retorna con error.</li>
+            <li>Llama <code>Facade.ctl_respuestaSolicitudDevolucionAplazoguardar(net2)</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> Persiste la respuesta de devolución en BD.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ConsultarEstatusReembolsoAplazo <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)] async</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static async Task&lt;respuestaEstatusReembolsoAplazoEntity&gt; ConsultarEstatusReembolsoAplazo(int id_venta)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>respuestaEstatusReembolsoAplazoEntity</code> con <code>status</code>, <code>error</code>, <code>numeroError</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Obtiene token de Aplazo (igual que <code>CancelarTransaccionAplazo</code>).</li>
+            <li>GET a <code>https://merchant.aplazo.{env}/api/v1/merchant/refund/status?cartId={id_referencia}</code>.</li>
+            <li>Si alguna entrada tiene <code>status == "REFUNDED"</code> → llama <code>Facade.ventas_cancelar(id_venta, ...)</code>.</li>
+            <li>Si ninguna entrada es REFUNDED → devuelve mensaje "El reembolso aún en proceso".</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ventasModificar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static cat_tipoVentaEntityInterface ventasModificar(int id_venta, int opc_activo, string nom_asiento, string fecha_venta, int id_metodoPago)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_venta</code>, <code>opc_activo</code>, <code>nom_asiento</code>, <code>fecha_venta</code> (formato <code>yyyy/MM/dd HH:mm</code>), <code>id_metodoPago</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_tipoVentaEntityInterface</code> con <code>id_venta</code> modificado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Parsea fecha con <code>CultureInfo.InvariantCulture</code> → lee <code>id_usuario</code> de sesión → <code>Facade.mae_ventas_modificar(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">SendPDF <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static string SendPDF(string mobile, int id_venta)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>mobile</code> (número WhatsApp), <code>id_venta</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>string</code> vacío (resultado enviado fuera de banda).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>Facade.ver_Boleto_Wsp(mobile, id_venta, "", 1, false)</code> → genera PDF y retorna ruta del archivo.</li>
+            <li>Lee bytes del PDF y codifica en Base64.</li>
+            <li>POST a <code>https://api.ultramsg.com/{instanceId}/messages/document</code> con el PDF en Base64.</li>
+            <li>POST a <code>https://api.ultramsg.com/{instanceId}/messages/chat</code> con mensaje de texto de acompañamiento.</li>
+            <li>Llama <code>Facade.ver_Boleto_Wsp(mobile, id_venta, "", 1, true)</code> para eliminar el PDF temporal.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_usuario_permisos <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static cat_permisosEntityInterface ctl_usuario_permisos()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_permisosEntityInterface</code> con los permisos del usuario de sesión.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Lee <code>id_usuario</code> de <code>Session["datosUsuario"]</code> → <code>Facade.ctl_usuario_permisos_select(id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_evento_plantillas_select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static ctl_eventoPlantillasEntityInterface ctl_evento_plantillas_select(int id_evento, int id_plantilla)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> Lista de campos de plantilla con posición, estilo, tipo.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_evento_plantillas_select(id_evento, id_plantilla)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">reimprecionesGuardar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int reimprecionesGuardar(List&lt;ctl_detalle_ventas_reimpresionEntity&gt; _reimpresion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> resultado de la operación.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Lee <code>id_usuario</code> de sesión → <code>Facade.ctl_detalle_venta_reimpresion_guardar(_reimpresion, id_usuario)</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa UI — ConsultaOperacion/operacionUsuario.aspx.cs</h3>
+      <p class="mt-2 text-sm text-slate-700">Pantalla alternativa que expone un subconjunto de operaciones. Los WebMethods siguen el mismo patrón que <code>vista.aspx.cs</code>.</p>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">WebMethod</th>
+              <th class="px-4 py-2 font-semibold">Diferencia respecto a vista.aspx</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">ventas_select(id_evento, id_usuarioWeb, fechaInicio, fechaFin, id_promotor)</td>
+              <td class="px-4 py-2">Sin parámetros <code>codigoQr</code>/<code>id_venta</code>; llama <code>Facade.mae_ventas_select</code> (sin QR).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">detalleVenta(id_venta, id_tipoImprecion)</td>
+              <td class="px-4 py-2">Llama <code>Facade.ctl_detalle_ventas_select</code>; incluye <code>id_tipoImprecion</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ventas_cancelar(id_venta)</td>
+              <td class="px-4 py-2">Sin parámetro <code>observacion</code>; pasa cadena vacía a Facade.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ventaDetalleUsuario(id_usuario)</td>
+              <td class="px-4 py-2">Llama <code>Facade.venta_detalle_usuario(id_usuario)</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">usuarioWeb(id_usuariosWeb, telefono, correo)</td>
+              <td class="px-4 py-2">Busca usuario web por id/teléfono/correo; llama <code>Facade.usuarioWeb_select</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">usuarios_select()</td>
+              <td class="px-4 py-2">Lista todos los usuarios del sistema; llama <code>Facade.mae_usuariosistema_select(0,"",0)</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa UI — ConsultaOperacionProcesadoresPago/vista.aspx.cs</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">WebMethod</th>
+              <th class="px-4 py-2 font-semibold">Firma</th>
+              <th class="px-4 py-2 font-semibold">SP invocado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_transactionNetPay_select</td>
+              <td class="px-4 py-2 font-mono">(int id_evento, string id_usuarioWeb, string fechaInicio, string fechaFin)</td>
+              <td class="px-4 py-2 font-mono">ctl_transactionNetPay_select</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_ventasaplazo_select</td>
+              <td class="px-4 py-2 font-mono">(int id_evento, string id_usuarioWeb, string fechaInicio, string fechaFin)</td>
+              <td class="px-4 py-2 font-mono">ctl_ventasaplazo_select</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_transactionNetPay_id_select</td>
+              <td class="px-4 py-2 font-mono">(int id)</td>
+              <td class="px-4 py-2 font-mono">ctl_transactionNetPay_id_select</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_ventasaplazo_id_select</td>
+              <td class="px-4 py-2 font-mono">(int id)</td>
+              <td class="px-4 py-2 font-mono">ctl_ventasaplazo_id_select</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_temp_select</td>
+              <td class="px-4 py-2 font-mono">(int id_evento, string id_usuarioWeb, string fechaInicio, string fechaFin)</td>
+              <td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_temp_select</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_temp_id_select</td>
+              <td class="px-4 py-2 font-mono">(int id_ordenes_procesadores)</td>
+              <td class="px-4 py-2">llamado por Facade</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_detalle_ventas_select</td>
+              <td class="px-4 py-2 font-mono">(int id_venta)</td>
+              <td class="px-4 py-2 font-mono">ctl_detalle_ventas_temp_select_id_venta</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">GenerarVentasNetpay</td>
+              <td class="px-4 py-2 font-mono">(string sessionId, int id_ventaTemp)</td>
+              <td class="px-4 py-2 font-mono">Mae_ventas_validar_generaVentaNetpay + GenerarVentasNetpay</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">CancelarTransaccionAplazo</td>
+              <td class="px-4 py-2 font-mono">(int id_venta, String referencia, Double amount, string reason)</td>
+              <td class="px-4 py-2">API Aplazo + <code>ctl_respuestaSolicitudDevolucionAplazoGuardar</code></td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ConsultarEstatusReembolsoAplazo</td>
+              <td class="px-4 py-2 font-mono">(int id_venta, String referencia, string reason)</td>
+              <td class="px-4 py-2">API Aplazo</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa UI — ConsultaLinkPago/vista.aspx.cs</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_linkPago_select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static ctl_linkpagoEntityInterface ctl_linkPago_select(int evento_id, DateTime fechaInicio, DateTime fechaFin)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>evento_id</code> (0=todos), <code>fechaInicio</code>/<code>fechaFin</code> como <code>DateTime</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>ctl_linkpagoEntityInterface</code> con lista de links de pago.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ctl_linkPago_select(evento_id, fechaInicio, fechaFin)</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cancelar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface cancelar(string id_referencia, string observacion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Lee <code>id_usuario</code> de sesión → <code>Facade.ctl_linkpago_cancelar(id_referencia, id_usuario, observacion)</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int imprimir_pdf(int evento_id, int opcion, DateTime fechaInicio, DateTime fechaFin)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>1</code> si se preparó el reporte, <code>0</code> en caso contrario.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Instancia <code>Mae_ventasDAL</code> directamente y llama <code>rpt_venta_fecha_DAL(...)</code> → si el DataSet es válido, guarda en sesión <code>DSImpresion</code>, <code>Nombre_archivo</code>, <code>Ruta</code> para que <code>vistaReportePDF</code> genere el Crystal Report.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa UI — transaccionesEnproceso/vista.aspx.cs</h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">transacciones_proceso_select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+        <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static mae_eventosEntityInterface transacciones_proceso_select()</code></p>
+        <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>mae_eventosEntityInterface</code> con lista de eventos con transacciones pendientes.</p>
+        <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.transacciones_proceso_select()</code>.</p>
+        <p class="mt-1 text-sm"><strong>Efectos:</strong> Solo lectura. Muestra boletos en reserva temporal que aún no se han convertido en venta confirmada.</p>
+      </article>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.6 Capa BO — Mae_ventasBO (métodos relevantes al módulo)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método BO</th>
+              <th class="px-4 py-2 font-semibold">Firma</th>
+              <th class="px-4 py-2 font-semibold">Algoritmo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_selectBO</td><td class="px-4 py-2 font-mono">(id_evento, id_usuarioWeb, fechaInicio, fechaFin, id_promotor)</td><td class="px-4 py-2">Llama DAL → valida DS → proyecta 14 columnas a <code>Mae_ventasEntity</code> con LINQ.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_select_qrBO</td><td class="px-4 py-2 font-mono">(... codigoQr, id_venta)</td><td class="px-4 py-2">Igual al anterior más <code>Num_asientos</code>, <code>refundStatus</code>, <code>telefonoWSP</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_transactionNetPay_selectBO</td><td class="px-4 py-2 font-mono">(id_evento, usuarioWeb, fechaInicio, fechaFin)</td><td class="px-4 py-2">Proyecta 14 columnas a <code>datos_transactionNetPayEntity</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ventasaplazo_selectBO</td><td class="px-4 py-2 font-mono">(id_evento, usuarioWeb, fechaInicio, fechaFin)</td><td class="px-4 py-2">Proyecta 10 columnas a <code>Referencias_AplazoEntity</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ventasaplazoreferencia_selectBO</td><td class="px-4 py-2 font-mono">(id_venta)</td><td class="px-4 py-2">Proyecta <code>amount</code>, <code>id_referencia</code>, <code>observacion_cancelacion</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_selectBO</td><td class="px-4 py-2 font-mono">(id_venta)</td><td class="px-4 py-2">Proyecta 9 columnas a <code>ctl_ordenesProcesadoresPagoEntity</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_temp_selectBO</td><td class="px-4 py-2 font-mono">(id_evento, usuarioWeb, fechaInicio, fechaFin)</td><td class="px-4 py-2">Proyecta 12 columnas incluyendo <code>des_referenciaOxxo</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_selectBO</td><td class="px-4 py-2 font-mono">(id_venta, id_tipoImprecion)</td><td class="px-4 py-2">Delegación directa al DAL sin proyección BO.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_cancelarBO</td><td class="px-4 py-2 font-mono">(id_venta, id_usuario, observacion)</td><td class="px-4 py-2">Llama DAL → proyecta <code>opc_acceso</code> de <code>v_opc_acceso</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_cancelarBO</td><td class="px-4 py-2 font-mono">(id_detalleVenta, id_usuario, observacion)</td><td class="px-4 py-2">Llama DAL → proyecta <code>opc_acceso</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_linkPago_selectBO</td><td class="px-4 py-2 font-mono">(id_evento, fechaInicio, fechaFin)</td><td class="px-4 py-2">Proyecta 11 columnas a <code>ctl_linkpagoEntity</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_modificarBO</td><td class="px-4 py-2 font-mono">(id_venta, opc_activo, fecha_venta, id_metodoPago, idUsuario)</td><td class="px-4 py-2">Proyecta <code>id_venta</code> resultante a <code>cat_tipoVentaEntity</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_validar_generaVentaNetpayBO</td><td class="px-4 py-2 font-mono">(id_ventaTemp)</td><td class="px-4 py-2">Delegación directa; retorna filas solo si hay conflicto de asientos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_respuestaSolicitudDevolucionAplazoguardarBO</td><td class="px-4 py-2 font-mono">(entity)</td><td class="px-4 py-2">Delegación directa al DAL.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.7 Capa BO — mae_eventosBO</h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">transacciones_proceso_selectBO</h4>
+        <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;mae_eventosEntity&gt; transacciones_proceso_selectBO(ref string _error, ref int _numeroError)</code></p>
+        <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Delegación directa a <code>mae_eventosDAL.transacciones_proceso_selectDAL(...)</code>.</p>
+      </article>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.8 Capa DAL — Mae_ventasDAL (métodos del módulo)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método DAL</th>
+              <th class="px-4 py-2 font-semibold">SP invocado</th>
+              <th class="px-4 py-2 font-semibold">Patrón de acceso</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">mae_ventas_selectDAL</td><td class="px-4 py-2">CALL mae_ventas_select(id_evento, id_usuarioWeb, 'yyyy/MM/dd', 'yyyy/MM/dd', id_promotor, '', 0)</td><td class="px-4 py-2 font-sans">Patrón B (DataAdapter)</td></tr>
+            <tr><td class="px-4 py-2">mae_ventas_select_qrDAL</td><td class="px-4 py-2">CALL mae_ventas_select(id_evento, id_usuarioWeb, 'yyyy/MM/dd', 'yyyy/MM/dd', id_promotor, codigoQr, id_venta)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_transactionNetPay_selectDAL</td><td class="px-4 py-2">CALL ctl_transactionNetPay_select(id_evento, 'usuarioWeb', 'yyyy/MM/dd', 'yyyy/MM/dd')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_ventasaplazo_selectDAL</td><td class="px-4 py-2">CALL ctl_ventasaplazo_select(id_evento, 'usuarioWeb', 'yyyy/MM/dd', 'yyyy/MM/dd')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_ventasaplazoreferencia_selectDAL</td><td class="px-4 py-2">CALL ctl_ventasaplazoreferencia_select(id_venta)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_transactionNetPay_id_selectDAL</td><td class="px-4 py-2">CALL ctl_transactionNetPay_id_select(id)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_ventasaplazo_id_selectDAL</td><td class="px-4 py-2">CALL ctl_ventasaplazo_id_select(id)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_ordenes_procesadores_pago_temp_selectDAL</td><td class="px-4 py-2">CALL ctl_ordenes_procesadores_pago_temp_select(id_evento, 'usuarioWeb', 'yyyy/MM/dd', 'yyyy/MM/dd')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_ordenes_procesadores_pago_selectDAL</td><td class="px-4 py-2">CALL ctl_ordenes_procesadores_pago_select(id_venta)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">mae_ventas_cancelarDAL</td><td class="px-4 py-2">CALL mae_ventas_cancelar(id_venta, id_usuario, 'observacion')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_detalle_ventas_cancelarDAL</td><td class="px-4 py-2">CALL ctl_detalle_ventas_cancelar(id_detalleVenta, id_usuario, 'observacion')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_linkpago_cancelarDAL</td><td class="px-4 py-2">CALL ctl_linkpago_cancelar('id_referencia', id_usuario, 'observacion')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">ctl_linkPago_selectDAL</td><td class="px-4 py-2">CALL ctl_linkPago_select(evento_id, 'yyyy/MM/dd', 'yyyy/MM/dd')</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">mae_ventas_modificarDAL</td><td class="px-4 py-2">CALL mae_ventas_modificar_v2(id_venta, opc_activo, 'yyyy/MM/dd H:mm:ss', id_metodoPago, idUsuario)</td><td class="px-4 py-2 font-sans">Patrón B</td></tr>
+            <tr><td class="px-4 py-2">Mae_ventas_validar_generaVentaNetpayDAL</td><td class="px-4 py-2">CALL Mae_ventas_validar_generaVentaNetpay(id_ventaTemp)</td><td class="px-4 py-2 font-sans">Patrón A (Reader)</td></tr>
+            <tr><td class="px-4 py-2">ctl_detalle_ventas_canceladas_selectDAL</td><td class="px-4 py-2">CALL ctl_detalle_ventas_Con_canceladas_select(@id_venta)</td><td class="px-4 py-2 font-sans">Patrón C (parámetro nombrado + Reader)</td></tr>
+            <tr><td class="px-4 py-2">ctl_respuestaSolicitudDevolucionAplazoguardarDAL</td><td class="px-4 py-2">CALL ctl_respuestaSolicitudDevolucionAplazoGuardar(refundId, merchantId, 'cartId', 'refundStatus', ...)</td><td class="px-4 py-2 font-sans">Patrón A (Reader)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.9 Capa DAL — mae_eventosDAL</h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">transacciones_proceso_selectDAL</h4>
+        <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public List&lt;mae_eventosEntity&gt; transacciones_proceso_selectDAL(ref string _error, ref int _numeroError)</code></p>
+        <p class="mt-1 text-sm"><strong>SP:</strong> <code>CALL sp_transacciones_proceso()</code></p>
+        <p class="mt-1 text-sm"><strong>Patrón:</strong> Patrón A (Reader). Mapea 7 columnas por posición ordinal: <code>id_evento</code> (0), <code>nom_evento</code> (1), <code>fecha_eventoString</code> (2), <code>des_descripcionCorta</code> (3), <code>fecha_registroString</code> (4), <code>minutosRestantes</code> (5), <code>comision_boletoImpreso</code> (6).</p>
+      </article>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidades principales</h3>
+      <div class="mt-4 grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">Mae_ventasEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">Id_venta:int · Id_evento:int · nom_evento:string · num_totalMoneda:string · fecha_registro:string · Id_Cliente:int · Des_correoEnvioBoletos:string · opc_venta:string · Id_tipoventa:int · des_tipoventa:string · opc_activo:int · des_estatus:string · transaccion:string · Id_usuarioRegistro:int · nom_usuario:string · Num_asientos:int · refundStatus:string · telefonoWSP:string · opc_acceso:int</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">ctl_linkpagoEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id:int · id_referencia:string · id_venta:int? · fecha_registro:string · usuario_captura:string · vigencia_horas:int · des_estatus_link:string · nombre_cliente:string · apellido_cliente:string · telefono_cliente:string · nom_evento:string · id_ventatmp:int</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">ctl_ordenesProcesadoresPagoEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id_venta:int? · paymet_status:string · id_procesador_pago:int · nom_procesador:string · id_orden_pago:string · fec_registro:string · lastcard:string · paymet_brand:string · nom_usuario:string · nom_evento:string · des_correoEnvioBoletos:string · num_total:string · id_ordenes_procesadores:int · des_referenciaOxxo:string · id_ventatmp:int? · opc_activo:int?</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">datos_transactionNetPayEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id:int · sessionId:string · amount:string · customerEmail:string · cardHolderName:string · lastFourDigits:string · bankName:string · procRetMsg:string · cardNature:string · fechaCaptura:string · nom_evento:string · des_correoEnvioBoletos:string · NombreUsuario:string · transaccion:string · id_referencia:string · id_ventatmp:int? · opc_activo:int?</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">Referencias_AplazoEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">id:int · amount:decimal · id_referencia:string · fechaCaptura:string · nom_evento:string · des_correoEnvioBoletos:string · NombreUsuario:string · transaccion:string · id_ventatmp:int? · opc_activo:int? · Estatus:string · Observacion_cancelacion:string</p>
+        </div>
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-semibold text-slate-800">respuestaSolicitudDevolucionAplazoEntity</h4>
+          <p class="mt-2 text-xs font-mono text-slate-700">refundId:int · merchantId:int · cartId:string · refundStatus:string · refundDate:string · observacion_cancelacion:string · error:string · numeroError:int</p>
+        </div>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Stored Procedures</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">Entrada</th>
+              <th class="px-4 py-2 font-semibold">Salida principal</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_select</td><td class="px-4 py-2">id_evento, id_usuarioWeb, fecha_inicio, fecha_fin, id_promotor, codigoQr, id_venta</td><td class="px-4 py-2">Cabecera de ventas: id, evento, total, fecha, estatus, usuario, num_asientos, refundStatus, teléfono</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_cancelar</td><td class="px-4 py-2">id_venta, id_usuario, observacion</td><td class="px-4 py-2"><code>v_opc_acceso</code> (resultado de la cancelación)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_cancelar</td><td class="px-4 py-2">id_detalleVenta, id_usuario, observacion</td><td class="px-4 py-2"><code>v_opc_acceso</code></td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_Con_canceladas_select</td><td class="px-4 py-2">@id_venta</td><td class="px-4 py-2">51 columnas de detalle de boleto incluyendo <code>opc_activo</code>, <code>des_estatus</code>, <code>observacion_cancelacion</code>, <code>des_user</code>, <code>num_usuarioCancelo</code></td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_select</td><td class="px-4 py-2">id_venta</td><td class="px-4 py-2">Órdenes de pago registradas para la venta</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ordenes_procesadores_pago_temp_select</td><td class="px-4 py-2">id_evento, usuarioWeb, fecha_inicio, fecha_fin</td><td class="px-4 py-2">Órdenes temporales de procesadores (preventa pendiente)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_transactionNetPay_select</td><td class="px-4 py-2">id_evento, usuarioWeb, fecha_inicio, fecha_fin</td><td class="px-4 py-2">Transacciones NetPay con datos de tarjeta, banco, estado</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_transactionNetPay_id_select</td><td class="px-4 py-2">id</td><td class="px-4 py-2">Transacción NetPay por id</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ventasaplazo_select</td><td class="px-4 py-2">id_evento, usuarioWeb, fecha_inicio, fecha_fin</td><td class="px-4 py-2">Referencias Aplazo con estado</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ventasaplazo_id_select</td><td class="px-4 py-2">id</td><td class="px-4 py-2">Referencia Aplazo por id</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ventasaplazoreferencia_select</td><td class="px-4 py-2">id_venta</td><td class="px-4 py-2"><code>amount</code>, <code>id_referencia</code>, <code>observacion_cancelacion</code> para devolución</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_linkPago_select</td><td class="px-4 py-2">evento_id, fecha_inicio, fecha_fin</td><td class="px-4 py-2">Links de pago con vigencia y datos del cliente</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_linkpago_cancelar</td><td class="px-4 py-2">id_referencia, id_usuario, observacion</td><td class="px-4 py-2">Sin retorno significativo</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_modificar_v2</td><td class="px-4 py-2">id_venta, opc_activo, fecha_venta, id_metodoPago, idUsuario</td><td class="px-4 py-2"><code>id_venta</code> modificado</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_validar_generaVentaNetpay</td><td class="px-4 py-2">id_ventaTemp</td><td class="px-4 py-2">Filas con <code>"1"</code> si hay asientos ya ocupados</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_respuestaSolicitudDevolucionAplazoGuardar</td><td class="px-4 py-2">refundId, merchantId, cartId, refundStatus, refundDate, observacion_cancelacion</td><td class="px-4 py-2"><code>refundId</code> persistido</td></tr>
+            <tr><td class="px-4 py-2 font-mono">sp_transacciones_proceso</td><td class="px-4 py-2">(sin parámetros)</td><td class="px-4 py-2">id_evento, nom_evento, fecha_evento, cod_svg_seccion, fec_registro, minutosRestantes, comision_boletoImpreso</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2"><code>id_evento = 0</code> en consulta de ventas</td><td class="px-4 py-2">El SP interpreta 0 como "todos los eventos"; la UI no aplica filtro por evento.</td></tr>
+            <tr><td class="px-4 py-2"><code>fechaInicio == fechaFin</code></td><td class="px-4 py-2">La consulta retorna ventas del día exacto (el SP incluye ambos límites).</td></tr>
+            <tr><td class="px-4 py-2"><code>codigoQr</code> vacío en <code>ventas_select</code></td><td class="px-4 py-2">Se pasa cadena vacía al SP; el SP omite el filtro por QR.</td></tr>
+            <tr><td class="px-4 py-2"><code>id_venta = 0</code> en <code>ventas_select</code></td><td class="px-4 py-2">Se pasa 0 al SP; el SP omite el filtro por id de venta.</td></tr>
+            <tr><td class="px-4 py-2">Venta ya cancelada (<code>opc_activo = 0</code>) al intentar cancelar</td><td class="px-4 py-2">El SP <code>mae_ventas_cancelar</code> no genera un error explícito; la UI debe verificar <code>opc_activo</code> antes de habilitar el botón de cancelación.</td></tr>
+            <tr><td class="px-4 py-2"><code>refundStatus == "REJECTED"</code> en Aplazo</td><td class="px-4 py-2"><code>CancelarTransaccionAplazo</code> retorna inmediatamente con <code>error = "Cancelacion solicitada anteriormente"</code> sin intentar persistir.</td></tr>
+            <tr><td class="px-4 py-2">Lista Aplazo sin ningún <code>status == "REFUNDED"</code></td><td class="px-4 py-2"><code>ConsultarEstatusReembolsoAplazo</code> retorna con <code>error = "El reembolso aún en proceso"</code> y <code>numeroError = 3</code>.</td></tr>
+            <tr><td class="px-4 py-2">Asientos ya ocupados en <code>GenerarVentasNetpay</code></td><td class="px-4 py-2"><code>Mae_ventas_validar_generaVentaNetpay</code> retorna filas; el WebMethod retorna error antes de llamar a <code>GenerarVentasNetpay</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code>imprimir_pdf</code> en ConsultaLinkPago con DataSet vacío</td><td class="px-4 py-2">Retorna <code>0</code>; no guarda nada en sesión; el cliente no abre la ventana del reporte.</td></tr>
+            <tr><td class="px-4 py-2">Sesión expirada en WebMethod estático</td><td class="px-4 py-2">Los WebMethods que leen <code>HttpContext.Current.Session["datosUsuario"]</code> obtendrán <code>null</code>; el código lanzará <code>NullReferenceException</code> en <code>usuario[0].id_usuario</code> si no se verifica. La UI client-side redirige al login al detectar error.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevos procesadores de pago:</strong> agregar un WebMethod análogo a <code>ctl_transactionNetPay_select</code> en <code>ConsultaOperacionProcesadoresPago/vista.aspx.cs</code> con su propio SP y entidad. El patrón BO/DAL existente es plantilla directa.</li>
+        <li><strong>Filtros adicionales en ventas_select:</strong> el SP <code>mae_ventas_select</code> acepta los parámetros <code>codigoQr</code> e <code>id_venta</code>; la UI solo necesita incluirlos en la llamada AJAX para activarlos.</li>
+        <li><strong>Canal de notificación post-cancelación:</strong> <code>mae_ventas_cancelarBO</code> y <code>ctl_detalle_ventas_cancelarBO</code> retornan <code>opc_acceso</code> del SP; se puede agregar lógica post-cancelación (correo, WhatsApp) en el BO inmediatamente después de la llamada al DAL.</li>
+        <li><strong>Nuevo estado de reembolso Aplazo:</strong> agregar casos adicionales al bucle de <code>ConsultarEstatusReembolsoAplazo</code> comparando <code>net2[i].status</code> contra los nuevos valores de la API.</li>
+        <li><strong>Auditoría de modificación:</strong> <code>mae_ventas_modificar_v2</code> ya recibe <code>idUsuario</code>; la tabla de BD puede extenderse para almacenar historial de cambios.</li>
+        <li><strong>Generación de reporte PDF en ConsultaLinkPago:</strong> <code>imprimir_pdf</code> deposita el DataSet en sesión para que <code>vistaReportePDF/vista.aspx</code> lo consuma via Crystal Reports; cualquier nuevo reporte sigue el mismo patrón de sesión.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Consultas de Operación y Transacciones — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

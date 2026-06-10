@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Núcleo de Ventas (Mae_ventas) · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Núcleo de Ventas (Mae_ventas)</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Corazón transaccional del sistema TicketStar: registro de venta, detalle por boleto/asiento,
+        generación de QR (Gma.QrCodeNet), construcción de PDF (iTextSharp), envío por correo (AWS SES
+        via SmtpClient) y envío del PDF por WhatsApp. Cubre también consultas de reportes, cancelaciones,
+        pagos en línea y flujos de pago diferido (link de pago, OXXO, SPEI).
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">iTextSharp · Gma.QrCodeNet</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">AWS SES · NetPay · Conekta · Aplazo</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        El módulo <code class="bg-slate-200 px-1 rounded">Mae_ventas</code> es el <strong>núcleo transaccional</strong>
+        de TicketStar. Sus responsabilidades son:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Registrar una venta</strong> — cabecera en <code class="bg-slate-200 px-1 rounded">mae_ventas</code> + N filas de detalle en <code class="bg-slate-200 px-1 rounded">ctl_detalle_ventas</code>.</li>
+        <li><strong>Registrar detalles por boleto</strong> — asiento/zona/sección, precio, cargo por servicio, descuento, nombre del comprador.</li>
+        <li><strong>Generar el código QR</strong> de cada boleto (<code class="bg-slate-200 px-1 rounded">Gma.QrCodeNet</code>, archivo JPG en <code class="bg-slate-200 px-1 rounded">Envio_Boletos\</code>).</li>
+        <li><strong>Construir el PDF</strong> del boleto mediante <code class="bg-slate-200 px-1 rounded">iTextSharp</code>, adaptándose a la plantilla gráfica del evento (tamaño carta, carnet vertical u horizontal).</li>
+        <li><strong>Enviar el boleto por correo</strong> — HTML + PDF adjunto vía <code class="bg-slate-200 px-1 rounded">System.Net.Mail.SmtpClient</code> apuntando a AWS SES.</li>
+        <li><strong>Enviar el PDF por WhatsApp</strong> — genera el PDF en disco y queda disponible para descarga/envío.</li>
+        <li><strong>Gestionar ventas temporales</strong> — reserva de asientos antes de confirmar pago en línea.</li>
+        <li><strong>Cancelar</strong> ventas completas o boletos individuales.</li>
+        <li><strong>Proveer datos para reportes</strong> — corte de caja, boletos por zona, órdenes, ventas por fecha, etc.</li>
+        <li><strong>Integración con pasarelas</strong> — NetPay, Conekta, Aplazo, KueskiPay (a través del módulo webhook2 que llama a <code class="bg-slate-200 px-1 rounded">Facade</code>).</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/Mae_ventasEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO principal de venta. Campos de cabecera y de los asientos seleccionados.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/custom/mae_ventasEntityCustom.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO extendido para reportes agregados (totales por zona, cortes de caja, etc.).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/custom/mae_ventasEntityCustomInterface.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">Interfaz de respuesta para WebMethods (campos <code>datos</code>, <code>error</code>, <code>numeroError</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Mae_ventasBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de negocio: orquesta DAL, genera QR, construye PDF, envía correo/WhatsApp. ~4313 líneas.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/Mae_ventasDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso a MySQL vía <code>CALL mae_ventas_*</code>. ~3543 líneas.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Expone públicamente todos los métodos del módulo (region Mae_ventas).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Venta en taquilla — camino feliz</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] vista.aspx.cs (Taquilla_v2 u otro módulo)
+  │  WebMethod estático: Mae_ventas_guardar_detalle(...)
+  │  lee Session["datosUsuario"] → id_usuario, correo
+  ▼
+[Facade] Mae_ventas_guardar_detalle(id_evento, id_tipoventa, total, num_asientos,
+         num_enviarBoletos, des_CorreoEnvio, des_operacion, des_boleto, id_cliente,
+         arrayAcientos, nombresBoletos, correoBoletos, telefonoBoletos, id_plantilla,
+         servicio, total_sin_calculos, des_evento_id, Id_usuarioRegistro, id_usuarioWeb,
+         nomCliente, correoCliente, telefonoCliente, total_impresion, arrayCliente,
+         aplicarClienteTodos, telefonowhatsapp, ref _error, ref _numeroError)
+  ▼
+[BO] Mae_ventas_guardar_detalleBO(...)
+  ▼
+[DAL] Mae_ventas_guardar_detalleDAL(...)
+  │  CALL mae_ventas_guardar_v_3(...) → retorna id_venta, Des_codigoQR, contraseña
+  │  CALL cat_clientes_guardar(...) → upsert del cliente (si aplica)
+  │  por cada asiento: CALL ctl_detalle_ventas_guardar_v3(...) → registro de detalle
+  │  retorna List&lt;Mae_ventasEntity&gt; [Id_venta, Des_codigoQR, contraseña]
+  ▼
+[UI] WebMethod recibe id_venta
+  │  llama Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)
+  ▼
+[BO] enviar_Boleto(to, subject, numVenta, descuento1, metodoPago,
+     id_tipoImprecion, contraseña, id_plantilla, ref _error, ref _numeroError)
+  │  1. CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)
+  │     → List&lt;ctl_detalle_ventasEntity&gt; con todos los campos de boleto
+  │  2. por cada detalle: generarQR(des_codigoQR, rutaJPG)
+  │  3. construye cuerpo HTML (tabla de asientos, totales, imágenes)
+  │  4. generarPDF(numVenta, sRutaPDF, ...) → iTextSharp crea el PDF
+  │  5. adjunta PDF al MailMessage
+  │  6. SmtpClient → AWS SES (TLS 1.2, puerto 587) → envía correo
+  │  7. elimina PDF temporal si existe
+  ▼
+[BD MySQL]
+  mae_ventas_guardar_v_3, ctl_detalle_ventas_guardar_v3, ctl_detalle_ventas_select_v3J</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Venta en línea — confirmación por webhook (Conekta)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[webhook2/Controllers/ordenesConektaController]
+  │  POST de Conekta → payment_status == "paid"
+  ▼
+[Facade] respuestas_conekta(checkout_id, order_id, payment_status, id_tipoImprecion, ...)
+  ▼
+[BO] respuestas_conektaBO(...)
+  ▼
+[DAL] respuestas_conektaDAL(checkout_id, order_id, payment_status, ...)
+  │  CALL respuestas_conekta(...) → retorna List&lt;Mae_ventasEntity&gt;
+  ▼
+[BO] por cada venta en el resultado:
+  │  enviar_Boleto(val.Des_correoEnvioBoletos, "Confirmacion de Compra", val.Id_venta, ...)
+  ▼
+[AWS SES] correo enviado al comprador</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Flujo de PDF/QR</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">generarQR(sCodigo, rutaJPG)
+  │  QrEncoder(ErrorCorrectionLevel.H).Encode(sCodigo)
+  │  GraphicsRenderer.WriteToStream → archivo JPG en Envio_Boletos\
+  ▼
+generarPDF(numVenta, rutaPDF, numTransaccion, correo, fechaCompra,
+           metodoPago, _ds, id_evento, id_plantilla, des_boleto, ...)
+  │  1. ctl_evento_plantillas_selectBO(id_evento, id_plantilla) → campos y posiciones
+  │  2. según tipoBoleto_id del primer registro:
+  │     - 3 o 6 → generarPDF_tamaño_karnet_Vertical(...)  (carnet vertical)
+  │     - 7 o 9 → generarPDF_tamaño_karnet_horizontar(...) (carnet horizontal)
+  │     - otros → flujo carta (A4, 595x842 puntos)
+  │  3. iTextSharp: Document + PdfWriter + FileStream
+  │  4. por cada boleto (ctl_detalle_ventasEntity):
+  │     a. carga imagen de fondo (img_plantilla) del evento
+  │     b. escala la imagen QR según posición del campo id_campo==29
+  │     c. para cada campo de plantilla: posiciona texto (cb.BeginText / cb.ShowText)
+  │        según id_campo (1=QR, 8=fecha evento, 12=sección, 16=evento, 18=recinto, etc.)
+  │  5. doc.Close() / writer.Close() → PDF en disco</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Cancelación de venta</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] WebMethod → Facade.ventas_cancelar(id_venta, id_usuario, observacion, ...)
+  ▼
+[BO] mae_ventas_cancelarBO(...)
+  ▼
+[DAL] CALL mae_ventas_cancelar(id_venta, id_usuario, observacion)
+  │  retorna DataSet con v_opc_acceso (resultado de la operación)
+  ▼
+[BO] proyecta resultado a List&lt;Mae_ventasEntity&gt; { opc_acceso }</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: todos los métodos BO/DAL reciben <code>ref string _error, ref int _numeroError</code>.
+        La <code>Facade</code> es la única superficie <code>public</code>; los BO son <code>internal</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa Facade (delegación directa al BO)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método Facade</th>
+              <th class="px-4 py-2 font-semibold">Delegado a BO</th>
+              <th class="px-4 py-2 font-semibold">Notas</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_guardar</td><td class="px-4 py-2 font-mono">Mae_ventas_guardarBO</td><td class="px-4 py-2">Venta simple (taquilla sin asientos mapeados).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_guardar_detalle</td><td class="px-4 py-2 font-mono">Mae_ventas_guardar_detalleBO</td><td class="px-4 py-2">Venta con asientos del mapa SVG. Principal.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_link_pago_guardar</td><td class="px-4 py-2 font-mono">mae_ventas_link_pago_guardarBO</td><td class="px-4 py-2">Genera link de pago diferido; retorna <code>link_Referencia</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_Save</td><td class="px-4 py-2 font-mono">Mae_ventas_SaveBO</td><td class="px-4 py-2">Guardado con transacción MySQL explícita.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">enviar_Boleto</td><td class="px-4 py-2 font-mono">enviar_Boleto</td><td class="px-4 py-2">Envía boleto por correo con PDF adjunto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">enviar_BoletoWhatsappBO</td><td class="px-4 py-2 font-mono">enviar_BoletoWhatsappBO</td><td class="px-4 py-2">Genera PDF para envío por WhatsApp.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ver_Boleto</td><td class="px-4 py-2 font-mono">ver_Boleto</td><td class="px-4 py-2">Genera PDF y retorna ruta en disco.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ver_Boleto_Wsp</td><td class="px-4 py-2 font-mono">ver_Boleto_Wsp</td><td class="px-4 py-2">Variante para WhatsApp; acepta parámetro <code>eliminar</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ventas_cancelar</td><td class="px-4 py-2 font-mono">mae_ventas_cancelarBO</td><td class="px-4 py-2">Cancela venta completa.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">detalle_ventas_cancelar</td><td class="px-4 py-2 font-mono">ctl_detalle_ventas_cancelarBO</td><td class="px-4 py-2">Cancela boleto individual.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_select</td><td class="px-4 py-2 font-mono">mae_ventas_selectBO</td><td class="px-4 py-2">Lista ventas por evento/usuario/fecha.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_select_qr</td><td class="px-4 py-2 font-mono">mae_ventas_select_qrBO</td><td class="px-4 py-2">Búsqueda adicional por código QR o id_venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">respuestas_conekta</td><td class="px-4 py-2 font-mono">respuestas_conektaBO</td><td class="px-4 py-2">Completa venta en línea tras webhook Conekta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">actualiza_pagos_pendientes</td><td class="px-4 py-2 font-mono">actualiza_pagos_pendientesBO</td><td class="px-4 py-2">Marca pago como expirado/cancelado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_boletos_por_zona</td><td class="px-4 py-2 font-mono">rpt_boletos_por_zonaBO</td><td class="px-4 py-2">Reporte: boletos vendidos por zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_venta_usuario_por_fechas</td><td class="px-4 py-2 font-mono">rpt_venta_usuario_por_fechasBO</td><td class="px-4 py-2">Reporte: ventas por usuario y rango de fechas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_evento_zona</td><td class="px-4 py-2 font-mono">rpt_corte_evento_zonaBO</td><td class="px-4 py-2">Corte de caja por evento y zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_caja_parcial</td><td class="px-4 py-2 font-mono">rpt_corte_caja_parcialBO</td><td class="px-4 py-2">Corte parcial de caja (hasta la fecha indicada).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_general_vendido</td><td class="px-4 py-2 font-mono">rpt_general_vendidoBO</td><td class="px-4 py-2">Resumen global por método de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenes</td><td class="px-4 py-2 font-mono">rpt_ordenesBO</td><td class="px-4 py-2">Lista de órdenes con tipo de plantilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenes_detalle</td><td class="px-4 py-2 font-mono">rpt_ordenes_detalleBO</td><td class="px-4 py-2">Detalle completo de cada boleto por orden.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_con_comision</td><td class="px-4 py-2 font-mono">mae_ventas_con_comisionBO</td><td class="px-4 py-2">Ventas con cargo por servicio desglosado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa BO — métodos principales</h3>
+
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_guardar_detalleBO</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileBO/Mae_ventasBO.cs</code>, línea ~47.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> con <code>Id_venta</code>, <code>Des_codigoQR</code>, <code>contraseña</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Delegación directa a <code class="bg-slate-100 px-1 rounded">Mae_ventas_guardar_detalleDAL</code>. Sin lógica de negocio adicional en el BO; toda la orquestación de cliente y detalle está en el DAL.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_ventas_link_pago_guardarBO</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> con adicionalmente <code>link_Referencia</code> (URL del link de pago).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Delega a <code class="bg-slate-100 px-1 rounded">mae_ventas_link_pago_guardarDAL</code>. El DAL llama a <code>CALL mae_ventas_link_pago_guardar(...)</code> y luego <code>CALL ctl_detalle_ventas_link_pago_guardar(...)</code> por cada asiento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_SaveBO</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> con <code>Id_venta</code> y <code>Des_codigoQR</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Delega a <code class="bg-slate-100 px-1 rounded">Mae_ventas_SaveDAL</code>, que usa una transacción MySQL explícita (<code>BeginTransaction</code> / <code>Commit</code> / <code>Rollback</code>).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">enviar_Boleto <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">método central de entrega</span></h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileBO/Mae_ventasBO.cs</code>, línea ~621.</p>
+          <p class="mt-1 text-sm"><strong>Parámetros clave:</strong></p>
+          <ul class="mt-1 text-sm list-disc list-inside space-y-1 text-slate-700">
+            <li><code>to</code> — correo destinatario.</li>
+            <li><code>subject</code> — asunto base (se concatena el número de venta formateado).</li>
+            <li><code>numVenta</code> — <code>id_venta</code>, usado para consultar los detalles y nombrar los archivos temporales.</li>
+            <li><code>id_tipoImprecion</code> — tipo de impresión (1=normal, 5=paquete/abono).</li>
+            <li><code>contraseña</code> — si es <code>"«REDACTADO»"</code> agrega un encabezado especial de abono/paquete.</li>
+            <li><code>id_plantilla</code> — 0 = usa la plantilla del evento, otro = usa la indicada.</li>
+          </ul>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye rutas temporales: <code>Envio_Boletos\boleto{numVenta}.pdf</code> y <code>Envio_Boletos\QR_{numVenta}.jpg</code>.</li>
+            <li>Llama a <code>ctl_detalle_ventas_selectDAL(numVenta, 1, ...)</code> → lista de detalles de boleto.</li>
+            <li>Itera los detalles: acumula subtotal, servicio (según <code>id_tipoServicio</code>: porcentaje o fijo), descuentos y llama a <code>generarQR(des_codigoQR, ruta)</code>.</li>
+            <li>Si <code>contraseña == "«REDACTADO»"</code> agrega encabezado especial (abono/paquete).</li>
+            <li>Construye tabla HTML con zona, sección, fila, asiento, precio por boleto.</li>
+            <li>Agrega totales (subtotal, descuentos, cargo servicio, total) al HTML.</li>
+            <li>Llama a <code>generarPDF(numVenta, sRutaPDF, ...)</code> → crea el PDF.</li>
+            <li>Adjunta el PDF al <code>MailMessage</code> si existe.</li>
+            <li>Incrusta imagen de pie de página como <code>LinkedResource</code> (cid:imagen2).</li>
+            <li>Configura <code>SmtpClient</code> → AWS SES us-west-1, puerto 587, TLS.</li>
+            <li><code>smtp.Send(mail)</code>.</li>
+            <li>Elimina el PDF temporal del disco.</li>
+            <li>En excepción: registra el error vía <code>CALL ctl_ErroresNetPayGuardar(mensaje)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">enviar_BoletoWhatsappBO</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileBO/Mae_ventasBO.cs</code>, línea ~984.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Idéntico a <code>enviar_Boleto</code> hasta el paso 7 (genera el PDF). No hace <code>smtp.Send</code>; el PDF queda en disco en <code>Envio_Boletos\boleto{numVenta}.pdf</code> para que el llamador lo descargue o sirva vía WhatsApp.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">generarQR(string sCodigo, string rutaQR)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>QrEncoder(ErrorCorrectionLevel.H).Encode(sCodigo)</code> — nivel de corrección alto.</li>
+            <li><code>GraphicsRenderer(FixedModuleSize(5, QuietZoneModules.Two), Brushes.Black, Brushes.White)</code>.</li>
+            <li><code>renderer.WriteToStream(qrCode.Matrix, ImageFormat.Png, stream)</code> → escribe JPG en disco.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">generarPDF</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileBO/Mae_ventasBO.cs</code>, línea ~2029.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Consulta plantilla: <code>ctl_evento_plantillas_selectBO(id_evento, id_plantilla)</code>.</li>
+            <li>Según <code>tipoBoleto_id</code>: delega a variante específica (carnet vertical, horizontal) o ejecuta el flujo carta.</li>
+            <li>Flujo carta: <code>Document</code> A4 (595x842pt), un <code>doc.NewPage()</code> por boleto.</li>
+            <li>Carga imagen de fondo desde <code>img_plantilla</code> y escala a 595x842.</li>
+            <li>Calcula escala <code>EscalaEjeX/Y = dimensionPagina / tamanoPlantilla</code> según <code>tipoBoleto_id</code> (1..9).</li>
+            <li>Por cada campo de plantilla: <code>id_campo == 29</code> → posiciona imagen QR escalada; <code>id_campo == 34</code> → imagen estática de campo; otros → <code>ColumnText.SetSimpleColumn</code> con alineación y fuente configurada.</li>
+          </ol>
+          <p class="mt-3 text-sm font-semibold">Mapa de id_campo a contenido:</p>
+          <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-50 text-slate-600 text-left">
+                <tr><th class="px-3 py-2 font-semibold">id_campo</th><th class="px-3 py-2 font-semibold">Contenido</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr><td class="px-3 py-2 font-mono">1</td><td class="px-3 py-2">Código QR (texto)</td></tr>
+                <tr><td class="px-3 py-2 font-mono">2</td><td class="px-3 py-2">Acceso</td></tr>
+                <tr><td class="px-3 py-2 font-mono">4</td><td class="px-3 py-2">Valor predeterminado de campo</td></tr>
+                <tr><td class="px-3 py-2 font-mono">8</td><td class="px-3 py-2">Fecha del evento</td></tr>
+                <tr><td class="px-3 py-2 font-mono">9</td><td class="px-3 py-2">Fecha de venta</td></tr>
+                <tr><td class="px-3 py-2 font-mono">10</td><td class="px-3 py-2">Fila</td></tr>
+                <tr><td class="px-3 py-2 font-mono">11</td><td class="px-3 py-2">Asiento</td></tr>
+                <tr><td class="px-3 py-2 font-mono">12</td><td class="px-3 py-2">Sección</td></tr>
+                <tr><td class="px-3 py-2 font-mono">13</td><td class="px-3 py-2">Fila-Asiento</td></tr>
+                <tr><td class="px-3 py-2 font-mono">14</td><td class="px-3 py-2">Método de pago</td></tr>
+                <tr><td class="px-3 py-2 font-mono">16</td><td class="px-3 py-2">Nombre del evento</td></tr>
+                <tr><td class="px-3 py-2 font-mono">18</td><td class="px-3 py-2">Nombre del recinto</td></tr>
+                <tr><td class="px-3 py-2 font-mono">19</td><td class="px-3 py-2">Número de transacción</td></tr>
+                <tr><td class="px-3 py-2 font-mono">21</td><td class="px-3 py-2">Zona</td></tr>
+                <tr><td class="px-3 py-2 font-mono">22</td><td class="px-3 py-2">Tipo de boleto</td></tr>
+                <tr><td class="px-3 py-2 font-mono">23</td><td class="px-3 py-2">Temporada</td></tr>
+                <tr><td class="px-3 py-2 font-mono">24</td><td class="px-3 py-2">Precio</td></tr>
+                <tr><td class="px-3 py-2 font-mono">25</td><td class="px-3 py-2">Correo de comprador</td></tr>
+                <tr><td class="px-3 py-2 font-mono">29</td><td class="px-3 py-2">Imagen QR</td></tr>
+                <tr><td class="px-3 py-2 font-mono">30</td><td class="px-3 py-2">Entrada</td></tr>
+                <tr><td class="px-3 py-2 font-mono">31</td><td class="px-3 py-2">Cargo por servicio</td></tr>
+                <tr><td class="px-3 py-2 font-mono">32</td><td class="px-3 py-2">Total</td></tr>
+                <tr><td class="px-3 py-2 font-mono">34</td><td class="px-3 py-2">Imagen adicional de campo</td></tr>
+                <tr><td class="px-3 py-2 font-mono">35</td><td class="px-3 py-2">Descripción de boleto</td></tr>
+                <tr><td class="px-3 py-2 font-mono">36</td><td class="px-3 py-2">Número de boleto duro</td></tr>
+                <tr><td class="px-3 py-2 font-mono">37</td><td class="px-3 py-2">Comisión boleto impreso</td></tr>
+                <tr><td class="px-3 py-2 font-mono">38</td><td class="px-3 py-2">Nombre del cliente</td></tr>
+                <tr><td class="px-3 py-2 font-mono">39</td><td class="px-3 py-2">Correo del cliente</td></tr>
+                <tr><td class="px-3 py-2 font-mono">40</td><td class="px-3 py-2">Teléfono del cliente</td></tr>
+                <tr><td class="px-3 py-2 font-mono">41</td><td class="px-3 py-2">Ciudad del cliente</td></tr>
+                <tr><td class="px-3 py-2 font-mono">42</td><td class="px-3 py-2">Domicilio del cliente</td></tr>
+                <tr><td class="px-3 py-2 font-mono">43</td><td class="px-3 py-2">Referencia</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">respuestas_conektaBO</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> con las ventas completadas.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>respuestas_conektaDAL(checkout_id, order_id, payment_status)</code> → <code>CALL respuestas_conekta(...)</code>.</li>
+            <li>Por cada <code>Mae_ventasEntity</code> en el resultado, llama a <code>enviar_Boleto(val.Des_correoEnvioBoletos, ...)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">GenerarVentasNetpay</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int id_venta</code> (0 en error).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Fija <code>id_tipoImprecion = 5</code> (paquete/abono).</li>
+            <li>Llama a <code>GenerarVentasNetpay</code> en el DAL (consulta la sesión NetPay, guarda sesión y detalle, llama a <code>CALL mae_ventas_web_guardar_NetPay(...)</code>).</li>
+            <li>Llama a <code>enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_ventas_selectBO</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> proyectada desde <code>DataSet</code> vía LINQ.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Llama DAL → <code>CALL mae_ventas_select(...)</code>, valida con <code>Utilerias_DataSetValido</code>, proyecta filas a entidades. El campo <code>transaccion</code> se formatea con máscara <code>"00000000#"</code> (8 dígitos con #).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_ventas_cancelarBO</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> con <code>opc_acceso</code> (resultado de la cancelación en BD).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Llama <code>mae_ventas_cancelarDAL</code> → <code>CALL mae_ventas_cancelar(id_venta, id_usuario, observacion)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">enviar_notificacion <span class="text-xs text-slate-400">(OXXO)</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> Construye HTML de ficha OXXO (monto, referencia CLABE, fecha de expiración +24h) y lo envía vía AWS SES sin adjunto PDF.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">enviar_notificacionSPEI</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> HTML de ficha SPEI con instrucciones de transferencia bancaria (banco STP). Envía vía AWS SES.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa DAL — métodos clave</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_guardar_detalleDAL</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileDAL/Mae_ventasDAL.cs</code>, línea ~495.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Abre <code>MySqlConnection</code> directamente (sin <code>using</code>).</li>
+            <li>Ejecuta <code>CALL mae_ventas_guardar_v_3(id_evento, id_tipoventa, total, num_asientos, num_enviarBoletos, des_CorreoEnvio, des_operacion, des_boleto, id_cliente, Id_usuarioRegistro, id_usuarioWeb, id_plantilla, servicio, total_sin_calculos, total_impresion, telefonowhatsapp)</code>.</li>
+            <li>Lee fila de resultado: <code>Id_venta (col 0)</code>, <code>Des_codigoQR (col 1)</code>, <code>contraseña (col 2)</code>.</li>
+            <li>Si <code>aplicarClienteTodos == 1</code>: ejecuta <code>CALL cat_clientes_guardar(...)</code> una vez para todos.</li>
+            <li>Si <code>aplicarClienteTodos == 0</code>: por cada asiento ejecuta <code>CALL cat_clientes_guardar(...)</code> individual si el nombre no está vacío.</li>
+            <li>Por cada asiento del array: ejecuta <code>CALL ctl_detalle_ventas_guardar_v3(Id_venta, id_evento, id_zona, id_seccion, acceso, precio, des_zona, des_codsecc, cod_svg_seccion, id_descuento, valor_descuentos, id_promocion, Id_usuarioRegistro, id_clienteG, id_usuarioWeb, tipo_boleto, Num_servicio, Num_totalfinal, des_evento_id, nomCliente, correoCliente, telefonoCliente, id_bloqueo, num_boletoDuro, comision_boletoImpreso)</code>.</li>
+            <li>Cierra conexión. Retorna <code>List&lt;Mae_ventasEntity&gt;</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_SaveDAL</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> Igual que <code>Mae_ventas_guardar_detalleDAL</code> pero usa <code>MySqlTransaction</code> (<code>BeginTransaction</code>/<code>Commit</code>/<code>Rollback</code>). SP utilizado: <code>CALL mae_ventas_save(...)</code> para cabecera y <code>CALL ctl_detalle_ventas_web_save(...)</code> por detalle, más <code>CALL ctl_bloqueos_seccion_update(...)</code> por asiento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_detalle_ventas_selectDAL</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-100 px-1 rounded">CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)</code> (usa parámetros nombrados).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_detalle_ventasEntity&gt;</code> con 56 columnas mapeadas por posición ordinal (0..55). Incluye: zona, sección, asiento, precio, QR, evento, recinto, fechas, imágenes, tipo servicio, descuento, plantilla, tipo de venta, cargo por servicio, tipo de evento, datos del cliente.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_ventas_selectDAL</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-100 px-1 rounded">CALL mae_ventas_select(id_evento, id_usuarioWeb, fechaInicio, fechaFin, id_promotor, codigoQr, id_venta)</code> — retorna <code>DataSet</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">guardar_temporalesDAL</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-100 px-1 rounded">CALL mae_ventas_temp_guardar_v2(...)</code> para cabecera temporal, luego <code>CALL ctl_detalle_ventas_temp_guardar_ventas(...)</code> por asiento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_ventas_link_pago_guardarDAL</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code class="bg-slate-100 px-1 rounded">CALL mae_ventas_link_pago_guardar(...)</code> → retorna <code>Id_venta</code>, <code>Des_codigoQR</code>, <code>contraseña</code>, <code>link_Referencia</code>. Luego <code>CALL ctl_detalle_ventas_link_pago_guardar(...)</code> por asiento.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">GenerarVentasNetpay (DAL)</h4>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Consulta API REST de NetPay vía <code>WebRequest</code> (URL desde <code>AppSettings["URL_checkout"]</code>).</li>
+            <li>Deserializa JSON de sesión a <code>ctl_sessionNetPayEntity</code>.</li>
+            <li>Guarda sesión: <code>CALL ctl_sessionNetPay_guardar(...)</code>.</li>
+            <li>Por cada item de sesión: <code>CALL ctl_sessionDetalleNetPay_guardar(...)</code>.</li>
+            <li>Completa venta: <code>CALL mae_ventas_web_guardar_NetPay(MerchantRefCode, p_idtipoventa=2)</code>.</li>
+            <li>Retorna <code>id_venta</code> e inicializa <code>correo</code> (ref).</li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad Mae_ventasEntity (campos principales)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">Id_venta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">PK de la venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_tipoventa</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=efectivo, 2=tarjeta, otros.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_total</td><td class="px-4 py-2">Double</td><td class="px-4 py-2">Total de la venta sin servicios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_asientos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Cantidad de boletos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_enviarBoletos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Cantidad de boletos a enviar por correo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Des_correoEnvioBoletos</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Correo destino del envío de boletos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Des_operacion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción de la operación (p.ej. "Venta en taquilla").</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Des_boleto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción adicional del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_Cliente</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al cliente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Des_codigoQR</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Código único del QR (retornado por el SP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">contraseña</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Contraseña de acceso en línea (para abonos/paquetes).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_plantilla</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a la plantilla gráfica del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">link_Referencia</td><td class="px-4 py-2">string</td><td class="px-4 py-2">URL de link de pago (solo ventas diferidas).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas, secciones, accesos, precios</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Listas delimitadas por coma de los asientos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_descuento, nom_promocion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del descuento/promoción aplicado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">servicio_boleto, servicio_venta</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Porcentaje o monto del cargo por servicio.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_evento_id</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Identificador de evento para el frontend.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoEvento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=Función, 2=Paquete, 3=Abono.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_acceso</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Resultado de cancelación (retornado por SP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">telefonoWSP</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Teléfono para envío por WhatsApp.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">paymet_brand, lastcard, paymet_status</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Datos de pasarela de pago en línea.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad ctl_detalle_ventasEntity (campos relevantes al boleto)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_venta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a la venta cabecera.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_codigoQR</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Código QR del boleto individual.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_zona, nom_seccion, cod_svg_seccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Ubicación del asiento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">acceso</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción del acceso (puerta/entrada).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">precio_venta</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Precio del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoServicio</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=porcentaje, otro=monto fijo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_Servicio / num_Servicio_efectivo / num_Servicio_tarjeta</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Cargo por servicio según tipo de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">valor_descuentoDetalle</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Monto de descuento aplicado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_plantilla</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Plantilla gráfica a usar.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoVenta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=efectivo, 2=tarjeta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoEvento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Tipo de evento (para lógica de abono/paquete).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_imagenTaquilla, des_ImagenEscritorio, des_ImagenCorreo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Rutas de imágenes del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_boletoDuro</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Número correlativo del boleto físico impreso.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_boleto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción corta del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nombreCliente / correoCliente / telefonoCliente</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Datos del comprador individuales.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Stored Procedures (CALL)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_guardar_v_3(...)</td><td class="px-4 py-2">Inserta cabecera de venta. Retorna <code>id_venta, Des_codigoQR, contraseña</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_guardar_v3(...)</td><td class="px-4 py-2">Inserta un detalle (un boleto) de la venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)</td><td class="px-4 py-2">Consulta todos los detalles de una venta para generar el boleto. 56 columnas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_select(...)</td><td class="px-4 py-2">Lista ventas con filtros por evento, usuario, fecha, QR, id_venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_cancelar(id_venta, id_usuario, observacion)</td><td class="px-4 py-2">Cancela una venta completa.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_cancelar(...)</td><td class="px-4 py-2">Cancela un boleto individual.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_save(...)</td><td class="px-4 py-2">Inserción con transacción (variante taquilla con asientos bloqueados).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_web_save(...)</td><td class="px-4 py-2">Detalle para ventas de bloqueos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_update(...)</td><td class="px-4 py-2">Libera o actualiza el bloqueo del asiento al confirmar la venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_temp_guardar_v2(...)</td><td class="px-4 py-2">Registra venta temporal (reserva previa a pago en línea).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_temp_guardar_ventas(...)</td><td class="px-4 py-2">Detalle temporal por asiento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_temp_select_id_venta(@id_venta)</td><td class="px-4 py-2">Consulta detalle de venta temporal.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_link_pago_guardar(...)</td><td class="px-4 py-2">Crea venta con link de pago diferido. Retorna además <code>link_Referencia</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_link_pago_guardar(...)</td><td class="px-4 py-2">Detalle por asiento en link de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_web_guardar(...)</td><td class="px-4 py-2">Guarda venta en línea (Conekta).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_web_guardar_NetPay(...)</td><td class="px-4 py-2">Completa la venta tras confirmación NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_cash_guardar_web_v1(...)</td><td class="px-4 py-2">Registra venta Conekta en efectivo (OXXO/SPEI).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL respuestas_conekta(...)</td><td class="px-4 py-2">Finaliza la venta al recibir confirmación de Conekta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ventasAplazo_guardar(...)</td><td class="px-4 py-2">Registra la orden Aplazo pendiente de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ventasNetPay_guardar(...)</td><td class="px-4 py-2">Registra la orden NetPay pendiente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_sessionNetPay_guardar(...)</td><td class="px-4 py-2">Persiste la sesión de checkout NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_sessionDetalleNetPay_guardar(...)</td><td class="px-4 py-2">Guarda el item de sesión NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_temp_aplazo_select(referenciaPago)</td><td class="px-4 py-2">Detalle temporal Aplazo por referencia.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_modificar(...)</td><td class="px-4 py-2">Modifica estado o método de pago de una venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_Bloqueados_select(...)</td><td class="px-4 py-2">Consulta asientos bloqueados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_evento_plantillas_select(@id_evento, @id_plantilla)</td><td class="px-4 py-2">Lee la configuración de campos gráficos de la plantilla del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_web_select(id_usuarioWeb, id_evento)</td><td class="px-4 py-2">Ventas del portal por usuario web.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_ventas_canceladas_select(...)</td><td class="px-4 py-2">Lista de boletos cancelados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_venta_zona_fecha(id_evento)</td><td class="px-4 py-2">Reporte de ventas por zona y fecha.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_venta_fecha(...)</td><td class="px-4 py-2">Reporte por fecha y tipo de boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_venta_usuario_por_fechas(...)</td><td class="px-4 py-2">Ventas por usuario en rango de fechas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_boletos_por_zona(...)</td><td class="px-4 py-2">Boletos por zona con totales.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_corte_evento_zona(...)</td><td class="px-4 py-2">Corte de caja por evento/zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_corte_caja_parcial(...)</td><td class="px-4 py-2">Corte parcial acumulado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_general_vendido(id_evento)</td><td class="px-4 py-2">Resumen global de boletos y montos por método de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_ordenes(...)</td><td class="px-4 py-2">Lista de órdenes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_ordenes_detalle(...)</td><td class="px-4 py-2">Detalle de órdenes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_venta_con_comision(...)</td><td class="px-4 py-2">Ventas con cargo por servicio desglosado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_venta_detalle_usuario(id_usuario)</td><td class="px-4 py-2">Datos de venta del usuario web.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_tipoVenta_select(id_venta)</td><td class="px-4 py-2">Tipos de venta disponibles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_linkPago_select(...)</td><td class="px-4 py-2">Lista links de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_linkpago_cancelar(...)</td><td class="px-4 py-2">Cancela un link de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_transactionNetPay_select(...)</td><td class="px-4 py-2">Transacciones NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_transactionNetPay_id_select(id)</td><td class="px-4 py-2">Transacción NetPay por ID.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ventasaplazo_select(...)</td><td class="px-4 py-2">Ventas Aplazo listadas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ventasaplazoreferencia_select(id_venta)</td><td class="px-4 py-2">Referencias de devolución Aplazo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_respuestaSolicitudDevolucionAplazoGuardar(...)</td><td class="px-4 py-2">Registra respuesta de devolución Aplazo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ordenes_procesadores_pago_select(id_venta)</td><td class="px-4 py-2">Detalle del procesador de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ordenes_procesadores_pago_temp_select(...)</td><td class="px-4 py-2">Órdenes temporales de procesadores.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ordenes_procesadores_pago_temp_id_select(...)</td><td class="px-4 py-2">Orden temporal por ID.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL consulta_pagos_pendientes()</td><td class="px-4 py-2">Órdenes con pago pendiente de confirmación.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL actualiza_pagos_pendientes(order_id, payment_status)</td><td class="px-4 py-2">Actualiza estado de pago pendiente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_ErroresNetPayGuardar(mensaje)</td><td class="px-4 py-2">Registra errores de la pasarela en la BD.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_Jsonguardar_conekta(json)</td><td class="px-4 py-2">Almacena el JSON crudo del webhook Conekta.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2">SP <code>mae_ventas_guardar_v_3</code> no retorna filas</td><td class="px-4 py-2"><code>reader.HasRows</code> es falso; <code>_Resultado</code> queda vacío; no se genera QR ni se envía correo.</td></tr>
+            <tr><td class="px-4 py-2"><code>id_plantilla == 0</code> en <code>enviar_Boleto</code></td><td class="px-4 py-2">Se usa el <code>id_plantilla</code> guardado en el detalle de la venta (<code>detalle.id_plantilla</code>).</td></tr>
+            <tr><td class="px-4 py-2"><code>contraseña == "«REDACTADO»"</code> en <code>enviar_Boleto</code></td><td class="px-4 py-2">Se antepone un encabezado diferente según <code>id_tipoImprecion</code>: si es 5 no muestra las credenciales de acceso; para otros muestra usuario (correo) y contraseña.</td></tr>
+            <tr><td class="px-4 py-2"><code>aplicarClienteTodos == 1</code> en <code>Mae_ventas_guardar_detalleDAL</code></td><td class="px-4 py-2">Se registra un único cliente para todos los boletos de la orden usando <code>arrayCliente[0]</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code>aplicarClienteTodos == 0</code></td><td class="px-4 py-2">Se registra un cliente distinto por cada boleto (<code>arrayCliente[num]</code>), saltándose el registro si <code>nom_cliente == ""</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code>tipoBoleto_id == 3</code> o <code>6</code></td><td class="px-4 py-2">La generación del PDF usa el formato carnet vertical (85x135 mm aprox).</td></tr>
+            <tr><td class="px-4 py-2"><code>tipoBoleto_id == 7</code> o <code>9</code></td><td class="px-4 py-2">La generación del PDF usa el formato carnet horizontal (85x54 mm aprox).</td></tr>
+            <tr><td class="px-4 py-2">Error de SMTP en <code>enviar_Boleto</code></td><td class="px-4 py-2">Se captura la excepción, se registra en <code>ctl_ErroresNetPayGuardar</code> y se propaga <code>_error</code>/<code>_numeroError=3</code>. La venta queda guardada en BD pero el correo no se envía.</td></tr>
+            <tr><td class="px-4 py-2">Asiento sin <code>cod_svg_seccion</code> (campo vacío)</td><td class="px-4 py-2">Se utiliza <code>nom_seccion</code> como texto alternativo para el asiento en el PDF.</td></tr>
+            <tr><td class="px-4 py-2">Tipo de servicio <code>id_tipoServicio == 1</code></td><td class="px-4 py-2">El cargo se calcula como porcentaje: <code>(num_Servicio / 100) * (precio - descuento)</code>.</td></tr>
+            <tr><td class="px-4 py-2">Tipo de servicio distinto de 1</td><td class="px-4 py-2">El cargo es un monto fijo: <code>Math.Round(num_Servicio)</code>.</td></tr>
+            <tr><td class="px-4 py-2">Tipo de pago <code>id_tipoVenta == 1</code></td><td class="px-4 py-2">Se usa <code>num_Servicio_efectivo</code> como tasa/monto de servicio.</td></tr>
+            <tr><td class="px-4 py-2">Tipo de pago <code>id_tipoVenta == 2</code></td><td class="px-4 py-2">Se usa <code>num_Servicio_tarjeta</code>.</td></tr>
+            <tr><td class="px-4 py-2">Otros tipos de pago</td><td class="px-4 py-2">Se usa <code>num_Servicio</code> genérico.</td></tr>
+            <tr><td class="px-4 py-2"><code>ver_Boleto_Wsp</code> con <code>eliminar == true</code></td><td class="px-4 py-2">Elimina el PDF del disco sin generarlo de nuevo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevos tipos de boleto (plantilla):</strong> agregar casos en el <code class="bg-slate-200 px-1 rounded">switch</code> de <code class="bg-slate-200 px-1 rounded">tipoBoleto_id</code> en <code class="bg-slate-200 px-1 rounded">generarPDF</code> y en los métodos <code class="bg-slate-200 px-1 rounded">generarPDF_tamaño_karnet_*</code>.</li>
+        <li><strong>Nuevas pasarelas de pago:</strong> seguir el patrón de <code class="bg-slate-200 px-1 rounded">respuestas_conektaBO</code> — implementar un SP <code class="bg-slate-200 px-1 rounded">CALL respuestas_{procesador}(...)</code> y llamar a <code class="bg-slate-200 px-1 rounded">enviar_Boleto</code> tras la confirmación.</li>
+        <li><strong>Nuevos campos en el boleto PDF:</strong> agregar la constante de <code class="bg-slate-200 px-1 rounded">id_campo</code> en el <code class="bg-slate-200 px-1 rounded">switch</code> dentro de <code class="bg-slate-200 px-1 rounded">generarPDF</code> y en la tabla <code class="bg-slate-200 px-1 rounded">ctl_evento_plantillas</code> de la BD.</li>
+        <li><strong>Canal de entrega adicional (p.ej. SMS):</strong> el BO ya separa la generación del PDF (<code class="bg-slate-200 px-1 rounded">generarPDF</code>) del envío; un método nuevo puede reutilizar <code class="bg-slate-200 px-1 rounded">generarQR</code>/<code class="bg-slate-200 px-1 rounded">generarPDF</code> y agregar el canal deseado.</li>
+        <li><strong>Plantillas de correo externalizadas:</strong> el HTML de los correos está construido inline en los métodos BO; moverlos a archivos <code class="bg-slate-200 px-1 rounded">.html</code> en el servidor permitiría actualizar el diseño sin recompilar.</li>
+        <li><strong>Soporte multi-evento en una orden:</strong> la estructura de <code class="bg-slate-200 px-1 rounded">arrayAcientos</code> ya permite boletos de distintas zonas; si se requiere soporte multi-evento se deben ajustar los SPs para aceptar <code class="bg-slate-200 px-1 rounded">id_evento</code> por detalle.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Núcleo de Ventas (Mae_ventas) — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

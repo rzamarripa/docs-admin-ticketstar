@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Reportes (Crystal, PDF, Excel) · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Reportes (Crystal, PDF, Excel)</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Generación de reportes del sistema administrador TicketStar: exportación a PDF
+        mediante Crystal Reports, exportación a Excel (ClosedXML) y consultas tabulares
+        en pantalla. Cubre accesos, cortes de caja, ventas por zona/fecha/usuario,
+        órdenes, cortesías, bloqueos, contabilidad, listado de usuarios web y finiquitos de evento.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Crystal Reports</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">ClosedXML</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400">&larr; Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Proporcionar a operadores, promotores y administradores información consolidada sobre la actividad
+        comercial de los eventos: ventas por zona/método de pago, cortes de caja por usuario o evento,
+        accesos escaneados, bloqueos de asientos, cortesías emitidas, comisiones, contabilidad
+        multi-método de pago y finiquitos.
+      </p>
+      <p class="mt-4 font-semibold text-slate-800">Responsabilidades del módulo:</p>
+      <ol class="mt-2 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Presentar filtros parametrizables (evento, usuario, rango de fechas) en cada pantalla de reporte.</li>
+        <li>Consultar datos vía <code class="bg-slate-200 px-1 rounded">Facade</code> → BO → DAL → stored procedure MySQL y mostrarlos en tabla HTML.</li>
+        <li>Para salida Crystal: preparar un <code class="bg-slate-200 px-1 rounded">DataSet</code>, almacenarlo en <code class="bg-slate-200 px-1 rounded">Session["DSImpresion"]</code> junto con la ruta del archivo <code class="bg-slate-200 px-1 rounded">.rpt</code>, y redirigir a <code class="bg-slate-200 px-1 rounded">vistaReportePDF/vista.aspx</code> para renderizar y descargar el PDF.</li>
+        <li>Para salida Excel: redirigir a <code class="bg-slate-200 px-1 rounded">generaExcel/vista.aspx</code> con parámetros en la query string; esa página construye un <code class="bg-slate-200 px-1 rounded">DataTable</code> formateado y llama a <code class="bg-slate-200 px-1 rounded">Facade.Utilerias_ExportExcel_2</code> para emitir el archivo <code class="bg-slate-200 px-1 rounded">.xlsx</code>.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">2.1 Páginas de reporte (UI)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteAccesos/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Accesos por evento: resumen, tipo boleto, detallado, por promoción. Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteBloqueos/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Consulta y gestión de boletos bloqueados por zona/sección. Permite desbloquear.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reporteConta/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Reporte contable de ventas por día. Solo tabla (Excel desde generaExcel).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteCorte/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Corte de caja por evento y usuario con rango de fechas. Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteCortesias/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Listado de cortesías emitidas para un evento. Solo tabla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteCorteUsuario/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Corte de caja por usuario en todos sus eventos. Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reporteGeneral/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Reporte general de boletos vendidos por evento. Solo tabla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteGeneralVentas/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Reporte general de ventas con totales por canal. Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reporteListadoUsuarios/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Listado de usuarios web filtrado por estado/municipio/evento. Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteOrdenes/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Consulta de órdenes; reimprimir boleto; Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reporteVentaCol/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Ventas con comisión por usuario en rango horario. Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reporteVentasCanceladas/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Ventas canceladas por evento y rango de fechas. Solo tabla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reporteVentaxDia/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Ventas agregadas por día y método de pago. Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/ReporteVenta/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Ventas filtradas por evento y opción/fecha. Crystal + Excel.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Finiquito/vista.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Gestión de anticipos y finiquitos de evento. Crystal.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/reportePDF/reporte_boleto_pdf.aspx(.cs)</td><td class="px-4 py-2">UI</td><td class="px-4 py-2 font-sans">Página reservada para generación PDF de boleto (cuerpo vacío en producción).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/generaExcel/vista.aspx(.cs)</td><td class="px-4 py-2">UI (handler)</td><td class="px-4 py-2 font-sans">Genera y descarga el Excel; recibe parámetros vía query string.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/vistaReportePDF/vista.aspx(.cs)</td><td class="px-4 py-2">UI (handler)</td><td class="px-4 py-2 font-sans">Renderiza y descarga el PDF Crystal a partir de <code>Session["DSImpresion"]</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">2.2 Archivos Crystal Reports (.rpt y clase autogenerada)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo .rpt</th>
+              <th class="px-4 py-2 font-semibold">Clase C# asociada</th>
+              <th class="px-4 py-2 font-semibold">Reporte</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptCorte.rpt</td><td class="px-4 py-2 font-mono">rptCorte.cs</td><td class="px-4 py-2">Corte de caja por zona</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptCorteUsuario.rpt</td><td class="px-4 py-2 font-mono">rptCorteUsuario.cs</td><td class="px-4 py-2">Corte de caja por usuario</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptVenta.rpt</td><td class="px-4 py-2 font-mono">rptVenta.cs</td><td class="px-4 py-2">Ventas filtradas por fecha</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptVentaComision.rpt</td><td class="px-4 py-2 font-mono">rptVentaComision.cs</td><td class="px-4 py-2">Ventas con comisión</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptOrden.rpt</td><td class="px-4 py-2 font-mono">rptOrden.cs</td><td class="px-4 py-2">Órdenes de venta</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ReporteGeneralVentas.rpt</td><td class="px-4 py-2 font-mono">ReporteGeneralVentas.cs</td><td class="px-4 py-2">Resumen general de ventas</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/reporteAccesos.rpt</td><td class="px-4 py-2 font-mono">reporteAccesos.cs</td><td class="px-4 py-2">Accesos por tipo de boleto</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/reporteAccesosPro.rpt</td><td class="px-4 py-2 font-mono">reporteAccesosPro.cs</td><td class="px-4 py-2">Accesos con promociones</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/Finiquito.rpt</td><td class="px-4 py-2 font-mono">Finiquito1.cs</td><td class="px-4 py-2">Finiquito de evento</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ListadoAcreditaciones.rpt</td><td class="px-4 py-2 font-mono">ListadoAcreditaciones.cs</td><td class="px-4 py-2">Listado de acreditaciones</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ListadoCarteraClientes.rpt</td><td class="px-4 py-2 font-mono">ListadoCarteraClientes.cs</td><td class="px-4 py-2">Cartera de clientes</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ListadoDescuentos.rpt</td><td class="px-4 py-2 font-mono">ListadoDescuentos.cs</td><td class="px-4 py-2">Descuentos</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ListadoPerfiles.rpt</td><td class="px-4 py-2 font-mono">ListadoPerfiles.cs</td><td class="px-4 py-2">Perfiles</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ListadoPlantillas.rpt</td><td class="px-4 py-2 font-mono">ListadoPlantillas.cs</td><td class="px-4 py-2">Plantillas</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/ListadoPromociones.rpt</td><td class="px-4 py-2 font-mono">ListadoPromociones.cs</td><td class="px-4 py-2">Promociones</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptDisponibilidad.rpt</td><td class="px-4 py-2 font-mono">rptDisponibilidad.cs</td><td class="px-4 py-2">Disponibilidad de aforo</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Proyecto/Principal/Reportes/rptCortesiasEvento.rpt</td><td class="px-4 py-2 font-mono">rptCortesiasEvento.cs</td><td class="px-4 py-2">Cortesías de evento</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">2.3 Capas de negocio y acceso a datos</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2 font-sans">Punto de entrada único; expone todos los métodos <code>rpt_*</code> y <code>Utilerias_ExportExcel_2</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/Mae_ventasBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Implementa métodos <code>rpt_*</code> de ventas, cortes y órdenes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/cat_accesosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Implementa métodos <code>rpt_accesos*</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/mae_eventosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Implementa <code>rpt_disponibilidadEvento_*</code> y <code>Eventos_promotor_select*</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/ctl_finiquitos_eventoBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Implementa finiquitos y anticipos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileBO/Utilerias.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans"><code>Utilerias_ExportExcel_2</code> (ClosedXML) y <code>Utilerias_DataSetValido</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/Mae_ventasDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Todos los <code>rpt_*DAL</code> de ventas y cortes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_accesosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>rpt_accesos*DAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_finiquitos_eventoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>rpt_finiquitoDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_usuariosWebDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>rpt_listado_usuariosDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/mae_eventosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans"><code>rpt_disponibilidadEvento_selectDAl</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.1 Flujo Crystal Reports (patrón común — ejemplo: ReporteCorte)</h3>
+      <pre class="prose-code mt-3 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  JS llama PageMethod imprimir_pdf(id_venta, id_usuario, fechaI, fechaF, ev_des, us_des)
+  ▼
+[UI code-behind] imprimir_pdf (WebMethod static)
+  │  1. new Mae_ventasDAL().rpt_boletos_por_zonaDAL(params, ref _error, ref _numError)
+  │  2. Facade.Utilerias_DataSetValido(DS3) — valida que hay filas
+  │  3. Session["Nombre_archivo"] = "Reporte corte"
+  │     Session["DSImpresion"]   = DS3
+  │     Session["Ruta"]          = "~/Principal/Reportes/rptCorte.rpt"
+  │  4. return 1
+  ▼
+[JS] si resultado == 1 → window.open("~/Principal/vistaReportePDF/vista.aspx")
+  ▼
+[UI] vistaReportePDF/vista.aspx.cs Page_Load
+  │  1. DS3 = (DataSet)Session["DSImpresion"]
+  │  2. ruta = (string)Session["Ruta"]
+  │  3. Session.Remove("DSImpresion"); Session.Remove("Ruta")
+  │  4. new ReportDocument(); Load(Server.MapPath(ruta))
+  │  5. SetDataSource(DS3)
+  │  6. ExportToStream(PortableDocFormat) → MemoryStream
+  │  7. Response.ContentType = "application/pdf"
+  │     Response.AddHeader("Content-Disposition","inline; filename=nombre.PDF")
+  │  8. Response.BinaryWrite(oStream.ToArray()); Response.End()
+  ▼
+Navegador — muestra PDF en línea</pre>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">3.2 Flujo Excel (patrón común — ejemplo: generaExcel?_imprimir=ReporteCorte)</h3>
+      <pre class="prose-code mt-3 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  JS construye URL:
+  │    ~/Principal/generaExcel/vista.aspx?_imprimir=ReporteCorte&amp;evento_idA=N&amp;...
+  │  window.open(url)
+  ▼
+[UI] generaExcel/vista.aspx.cs Page_Load
+  │  1. Lee Request["_imprimir"] para identificar el tipo
+  │  2. new Mae_ventasDAL().rpt_boletos_por_zonaDAL(params, ref _error, ref _numError)
+  │  3. Utilerias_DataSetValido(_ds)
+  │  4. new DataTable() con columnas en MAYUSCULAS
+  │  5. foreach DataRow → nRow; _dsExcel.Tables.Add(_dt)
+  │  6. _F.Utilerias_ExportExcel_2(this, _dsExcel, nombreArchivo)
+  ▼
+[BO] Utilerias.Utilerias_ExportExcel_2
+  │  1. new XLWorkbook(); wb.Worksheets.Add(dt) (ClosedXML)
+  │  2. Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  │  3. content-disposition: attachment;filename="nombre.xlsx"
+  │  4. wb.SaveAs(memoryStream); memoryStream.WriteTo(Response.OutputStream)
+  │  5. Response.End()
+  ▼
+Navegador — descarga el archivo .xlsx</pre>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">3.3 Flujo consulta tabla en pantalla (patrón común — ejemplo: rpt_boletos_por_zona)</h3>
+      <pre class="prose-code mt-3 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  JS llama PageMethod rpt_boletos_por_zona(id_venta, id_usuario, fechaI, fechaF, ...)
+  ▼
+[UI code-behind] WebMethod static rpt_boletos_por_zona
+  │  usuario = HttpContext.Current.Session["datosUsuario"]
+  │  _F = new Facade()
+  ▼
+[Facade] rpt_boletos_por_zona → new Mae_ventasBO().rpt_boletos_por_zonaBO(...)
+  ▼
+[BO] Mae_ventasBO.rpt_boletos_por_zonaBO
+  │  new Mae_ventasDAL().rpt_boletos_por_zonaDAL(...)
+  ▼
+[DAL] Mae_ventasDAL.rpt_boletos_por_zonaDAL
+  │  CALL rpt_boletos_por_zona_v1(id_evento, id_usuario, fechaI, fechaF)
+  │  MySqlDataAdapter.Fill(ds) → DataSet
+  ▼
+[BO] proyecta DataSet → List&lt;mae_ventasEntityCustom&gt;
+  ▼
+[UI WebMethod] empaqueta en { datos, error, numeroError } → JSON al navegador
+  ▼
+Navegador — JS dibuja tabla con los datos</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: todos los WebMethod son <code>public static</code> y acceden a sesión via
+        <code>HttpContext.Current.Session</code>. Los métodos BO/DAL reciben <code>ref string _error,
+        ref int _numeroError</code> como últimos parámetros.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Patrón común <code>Page_Load</code> en páginas de reporte</h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">protected void Page_Load(object sender, EventArgs e)</h4>
+        <p class="mt-2 text-sm"><strong>Algoritmo:</strong> (1) <code>usuario = Session["datosUsuario"]</code>; si es <code>null</code> redirige a login. (2) En <code>!IsPostBack</code> no realiza inicialización adicional (los datos se cargan por JavaScript).</p>
+        <p class="mt-2 text-sm"><strong>Excepción:</strong> <code>reporteConta</code>, <code>ReporteCortesias</code>, <code>reporteVentaxDia</code> y <code>reporteGeneral</code> tienen el cuerpo de <code>Page_Load</code> vacío; la verificación de sesión no ocurre en el ciclo de vida de la página sino únicamente dentro de cada <code>[WebMethod(EnableSession=true)]</code>.</p>
+      </article>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 WebMethod <code>imprimir_pdf</code> — patrón Crystal</h3>
+      <article class="mt-3 bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">[WebMethod(EnableSession=true)] public static int imprimir_pdf(/* params */) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">núcleo PDF</span></h4>
+        <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — <code>1</code> si el <code>DataSet</code> es válido y se almacenó en sesión; <code>0</code> si no hay datos.</p>
+        <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>Instancia el DAL directamente (sin pasar por Facade).</li>
+          <li>Llama <code>rpt_*DAL(params, ref _error, ref _numError)</code> → <code>DataSet</code>.</li>
+          <li>Opcionalmente combina tablas adicionales al mismo <code>DataSet</code> (p. ej. <code>ReporteAccesos</code> agrega la tabla de promociones; <code>ReporteGeneralVentas</code> agrega una tabla <code>tablaA</code> con <code>evento_des</code> y <code>des_user</code>).</li>
+          <li><code>Facade.Utilerias_DataSetValido(DS3)</code>: si válido → <code>Session["Nombre_archivo"]</code>, <code>Session["DSImpresion"]</code>, <code>Session["Ruta"]</code> → return <code>1</code>; si inválido: return <code>0</code>.</li>
+        </ol>
+      </article>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 <code>vistaReportePDF/vista.aspx.cs</code> — <code>Page_Load</code></h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">protected void Page_Load(object sender, EventArgs e)</h4>
+        <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>Solo en <code>!IsPostBack</code>.</li>
+          <li><code>DS3 = (DataSet)Session["DSImpresion"]</code>; si es <code>null</code> la página queda en blanco.</li>
+          <li><code>ruta = (string)Session["Ruta"]</code>; <code>Nombre_archivo = (string)Session["Nombre_archivo"]</code>.</li>
+          <li>Elimina las tres claves de sesión.</li>
+          <li><code>new ReportDocument().Load(Server.MapPath(ruta))</code>.</li>
+          <li><code>crReportDocument.SetDataSource(DS3)</code>.</li>
+          <li><code>crReportDocument.ExportToStream(ExportFormatType.PortableDocFormat).CopyTo(oStream)</code>.</li>
+          <li>Headers: <code>ContentType = "application/pdf"</code>, <code>Content-Disposition = "inline; filename=..."</code>.</li>
+          <li><code>Response.BinaryWrite(oStream.ToArray()); Response.End()</code>.</li>
+          <li><code>finally</code>: <code>oStream.Flush(); oStream.Close(); oStream.Dispose()</code>.</li>
+        </ol>
+        <p class="mt-2 text-sm"><strong>Efectos:</strong> el navegador recibe directamente el PDF de Crystal Reports en la respuesta HTTP.</p>
+      </article>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.4 <code>generaExcel/vista.aspx.cs</code> — <code>Page_Load</code></h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">protected void Page_Load(object sender, EventArgs e)</h4>
+        <p class="mt-2 text-sm"><strong>Discriminador:</strong> <code>Request["imprimir"]</code> o <code>Request["_imprimir"]</code> (según el tipo de reporte).</p>
+        <p class="mt-2 text-sm"><strong>Tipos de reporte soportados:</strong> <code>Acreditaciones</code>, <code>ReporteDisponibilidad</code>, <code>ReporteCorte</code>, <code>ReporteTransacciones</code>, <code>ReporteTransaccionesDetalle</code>, <code>Plantillas</code>, <code>Promociones</code>, <code>Perfiles</code>, <code>Clientes</code>, <code>Descuentos</code>, <code>Operacion</code>, <code>OperacionUsuario</code>, <code>ReporteVentasFiltro</code>, <code>ReporteVentasDetalle</code>, <code>ReporteVentasGenerales</code>, <code>ReporteCorteUsuario</code>, <code>ReporteAccesos</code>, <code>ReporteListadoUsuarios</code>, <code>ReporteVentaxDia</code>, <code>ReporteContabilidad</code>, <code>ReporteFiniquitoGenerado</code>.</p>
+        <p class="mt-2 text-sm"><strong>Algoritmo por tipo:</strong> (1) Lee parámetros del query string; (2) instancia DAL y llama al método <code>rpt_*DAL</code>; (3) si DataSet válido: construye <code>DataTable</code> con columnas nombradas en mayúsculas, mapea filas, agrega a <code>_dsExcel</code>, llama <code>Utilerias_ExportExcel_2</code>; (4) si no válido: <code>Response.Redirect</code> al módulo de origen.</p>
+      </article>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.5 <code>Utilerias.Utilerias_ExportExcel_2</code></h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">internal void Utilerias_ExportExcel_2(Page pPagina, DataSet dataSet, string nombreArchivo)</h4>
+        <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li><code>new XLWorkbook()</code>.</li>
+          <li>Por cada <code>DataTable</code> en <code>dataSet.Tables</code>: <code>wb.Worksheets.Add(dt)</code> (ClosedXML).</li>
+          <li><code>Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"</code>.</li>
+          <li><code>content-disposition: attachment;filename="nombreArchivo.xlsx"</code>.</li>
+          <li><code>wb.SaveAs(memoryStream); memoryStream.WriteTo(Response.OutputStream)</code>.</li>
+          <li><code>Response.End()</code>.</li>
+        </ol>
+        <p class="mt-2 text-sm"><strong>Efectos:</strong> fuerza la descarga del archivo Excel en el navegador.</p>
+      </article>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.6 WebMethods de consulta por módulo</h3>
+
+      <!-- ReporteAccesos -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteAccesos</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Facade delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_select</td><td class="px-4 py-2 font-mono">(int id_promotor)</td><td class="px-4 py-2">Facade.Eventos_promotor_select(id_usuario)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">acceso_eventos_consultar</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.acceso_eventos_consultar(id_evento, 1)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_accesos(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_tipoBoleto</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_accesos_tipoBoleto(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_detallado</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_accesos_detallado(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_promocion</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_accesos_promocion(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">DAL directo: rpt_accesos_tipoBoleto_cristal_DAL + rpt_accesos_promocionesDAL — combina en DS3 → reporteAccesos.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteCorte -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteCorte</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_select</td><td class="px-4 py-2 font-mono">(int id_promotor)</td><td class="px-4 py-2">Facade.Eventos_promotor_select(id_usuario)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">usuario_por_evento_select</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Según perfil: admin(1,39) → usuario_por_evento_select; otros → usuario_por_promotor_select + agrega usuario propio</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_boletos_por_zona</td><td class="px-4 py-2 font-mono">(int id_venta, int id_usuario, DateTime fecI, DateTime fecF, string ev_des, string us_des)</td><td class="px-4 py-2">Facade.rpt_boletos_por_zona(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_evento_zona</td><td class="px-4 py-2 font-mono">(int id_usuario, DateTime fecI, DateTime fecF, string us_des)</td><td class="px-4 py-2">Facade.rpt_corte_evento_zona(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_caja_parcial</td><td class="px-4 py-2 font-mono">(int id_evento, int id_usuario, string fechaInicio)</td><td class="px-4 py-2">Facade.rpt_corte_caja_parcial(...) — convierte string a DateTime</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_cortes_caja_select</td><td class="px-4 py-2 font-mono">(int id_evento, int id_usuario, DateTime fecI)</td><td class="px-4 py-2">Facade.ctl_cortes_caja_select(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_cortes_caja_guardar</td><td class="px-4 py-2 font-mono">(ctl_cortes_cajaEntity Corte)</td><td class="px-4 py-2">Facade.ctl_cortes_caja_guardar(Corte)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">(int id_venta, int id_usuario, DateTime fecI, DateTime fecF, string ev_des, string us_des)</td><td class="px-4 py-2">DAL directo: Mae_ventasDAL.rpt_boletos_por_zonaDAL(...) → rptCorte.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteCorteUsuario -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteCorteUsuario</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">usuarioSistema_select</td><td class="px-4 py-2 font-mono">()</td><td class="px-4 py-2">Facade.mae_usuariosistema_select(0, "", 0)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_evento_zona</td><td class="px-4 py-2 font-mono">(int id_usuario, DateTime fecI, DateTime fecF, string us_des)</td><td class="px-4 py-2">Facade.rpt_corte_evento_zona(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">(int id_usuario, DateTime fecI, DateTime fecF)</td><td class="px-4 py-2">DAL directo: Mae_ventasDAL.rpt_corte_evento_zonaDAL(...) → rptCorteUsuario.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteGeneralVentas -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteGeneralVentas</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_general_vendido</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_general_vendido(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">(int id_evento, string evento_des)</td><td class="px-4 py-2">DAL directo: Mae_ventasDAL.rpt_general_vendidoDAL(id_evento) + agrega tablaA con evento_des/des_user → ReporteGeneralVentas.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteOrdenes -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteOrdenes</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenes</td><td class="px-4 py-2 font-mono">(int id_evento, int id_usuario, string fecI, string fecF, string ev_des, string us_des)</td><td class="px-4 py-2">Facade.rpt_ordenes(...) — convierte "" a "0001/01/01"</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">(int id_venta, int id_usuario, DateTime fecI, DateTime fecF, string ev_des, string us_des)</td><td class="px-4 py-2">DAL directo: Mae_ventasDAL.rpt_ordenesDAL(...) → rptOrden.rpt</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ver_Boleto</td><td class="px-4 py-2 font-mono">(int numVenta)</td><td class="px-4 py-2">Facade.ver_Boleto("", numVenta, "", 1) → genera PDF a disco → lee bytes → retorna Base64</td></tr>
+            <tr><td class="px-4 py-2 font-mono">VerBoletoReporteOrdenes</td><td class="px-4 py-2 font-mono">(int numVenta, int id_plantilla)</td><td class="px-4 py-2">Facade.ver_BoletoReporteOrdenes("", numVenta, "", 1, id_plantilla) → retorna Base64</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_venta_reimpresion_select</td><td class="px-4 py-2 font-mono">(int id_venta, int id_usuario, int id_evento)</td><td class="px-4 py-2">Facade.ctl_detalle_venta_reimpresion_select(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_venta_reimpresion_update</td><td class="px-4 py-2 font-mono">(int id_reimpresion)</td><td class="px-4 py-2">Facade.ctl_detalle_venta_reimpresion_update(id_reimpresion)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- reporteVentaCol -->
+      <h4 class="mt-5 font-semibold text-slate-700">reporteVentaCol</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_comision</td><td class="px-4 py-2 font-mono">(int evento_id, DateTime fecI, DateTime fecF, int usuario, string horI, string horF)</td><td class="px-4 py-2">Facade.mae_ventas_con_comision(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">mismos params</td><td class="px-4 py-2">DAL directo: Mae_ventasDAL.rpt_venta_con_comision_DAL(...) → rptVentaComision.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteVenta -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteVenta</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_Fecha</td><td class="px-4 py-2 font-mono">(int evento_id, int opcion, DateTime fecI, DateTime fecF)</td><td class="px-4 py-2">Facade.mae_ventas_Fecha_select(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">mismos params</td><td class="px-4 py-2">DAL directo: Mae_ventasDAL.rpt_venta_fecha_DAL(...) → rptVenta.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- reporteVentasCanceladas -->
+      <h4 class="mt-5 font-semibold text-slate-700">reporteVentasCanceladas</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_canceladas</td><td class="px-4 py-2 font-mono">(int evento_id, DateTime fecI, DateTime fecF)</td><td class="px-4 py-2">Facade.mae_ventas_canceladas_select(evento_id, fecI, fecF)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- reporteConta / reporteVentaxDia -->
+      <h4 class="mt-5 font-semibold text-slate-700">reporteConta / reporteVentaxDia</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_por_dia</td><td class="px-4 py-2 font-mono">(DateTime fecI, DateTime fecF)</td><td class="px-4 py-2">Facade.rpt_ventas_por_dia(fecI, fecF)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- reporteGeneral -->
+      <h4 class="mt-5 font-semibold text-slate-700">reporteGeneral</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_general_vendido</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_general_vendido(id_evento)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteCortesias -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteCortesias</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">cortesias_select</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.cortesias_select(id_evento)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- reporteListadoUsuarios -->
+      <h4 class="mt-5 font-semibold text-slate-700">reporteListadoUsuarios</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">cat_estados_select</td><td class="px-4 py-2 font-mono">()</td><td class="px-4 py-2">Facade.cat_estados_select()</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_municipios_select</td><td class="px-4 py-2 font-mono">(int id_estado)</td><td class="px-4 py-2">Facade.cat_municipios_select(id_estado)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_select</td><td class="px-4 py-2 font-mono">(int id_promotor)</td><td class="px-4 py-2">Facade.Eventos_promotor_select(id_usuario)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Finiquito -->
+      <h4 class="mt-5 font-semibold text-slate-700">Finiquito</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_general_vendido</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.rpt_general_vendido(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_anticipos_evento_select</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.ctl_anticipos_evento_select(0, id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">anticipo_guardar</td><td class="px-4 py-2 font-mono">(List&lt;ctl_anticipos_eventoEntity&gt; anticipo, string imageData, string nombreImagen)</td><td class="px-4 py-2">Facade.ctl_anticipos_evento_guardar(...) + si imageData != "" guarda imagen con FileStream</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_finiquitos_evento_select</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.ctl_finiquitos_evento_select(0, id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Finiquito_guardar</td><td class="px-4 py-2 font-mono">(List&lt;ctl_finiquitos_eventoEntity&gt; Finiquito)</td><td class="px-4 py-2">Facade.ctl_finiquitos_evento_guardar(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">finiquito_evento_pagado_guardar</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">Facade.finiquito_evento_pagado_guardar(usuario[0].id_usuario, id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">imprimir_pdf</td><td class="px-4 py-2 font-mono">(int id_evento)</td><td class="px-4 py-2">DAL directo: ctl_finiquitos_eventoDAL.rpt_finiquitoDAL(id_evento) → Finiquito.rpt</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ReporteBloqueos -->
+      <h4 class="mt-5 font-semibold text-slate-700">ReporteBloqueos</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">WebMethod</th><th class="px-4 py-2 font-semibold">Firma</th><th class="px-4 py-2 font-semibold">Delegado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_select</td><td class="px-4 py-2 font-mono">(int id_promotor)</td><td class="px-4 py-2">Facade.Eventos_promotor_Bloqueos_select(id_usuario)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Bloqueos_select</td><td class="px-4 py-2 font-mono">(int id_zona, int id_seccion, int id_evento, int id_bloqueo_agrupado)</td><td class="px-4 py-2">Facade.mae_Bloqueados_select(...) — si perfil 1 o 2, fija id_usuario = 0 (ve todos)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">DesbloquearBoeltos</td><td class="px-4 py-2 font-mono">(List&lt;ctl_detalle_ventasEntity&gt; arrayGuardar)</td><td class="px-4 py-2">Facade.ctl_Desbloquear_Boeltos_Save(arrayGuardar, id_usuario)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">secciones_select</td><td class="px-4 py-2 font-mono">(int p_id_evento, int p_id_zona)</td><td class="px-4 py-2">Facade.ctl_eventos_zonas_secciones_bloqueados_select(...)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas_select</td><td class="px-4 py-2 font-mono">(int evento_id)</td><td class="px-4 py-2">Facade.ctl_eventos_zonas_select(evento_id)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.7 Capa BO — métodos de reporte (resumen)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método BO</th>
+              <th class="px-4 py-2 font-semibold">Clase BO</th>
+              <th class="px-4 py-2 font-semibold">SP invocado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_boletos_por_zonaBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_boletos_por_zona_v1(id_evento, id_usuario, fecI, fecF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_evento_zonaBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_corte_evento_zona(id_usuario, fecI, fecF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_caja_parcialBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_corte_caja_parcial(id_evento, id_usuario, fecI)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_general_vendidoBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_general_vendido_v2(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_por_diaBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_ventas_dia_conekta(fecI, fecF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenesBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_ordenes(id_evento, id_usuario, fecI, fecF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenes_detalleBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_ordenes_detalle(id_evento, id_usuario, fecI, fecF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_Fecha_selectBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_ventas_Evento(id_evento, opcion, fecI, fecF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_con_comisionBO</td><td class="px-4 py-2 font-mono">Mae_ventasBO</td><td class="px-4 py-2 font-mono">CALL rpt_ventas_con_comision(id_evento, fecI, fecF, id_usuario, horI, horF)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesosBO</td><td class="px-4 py-2 font-mono">cat_accesosBO</td><td class="px-4 py-2 font-mono">CALL rpt_accesos(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_tipoBoletoBO</td><td class="px-4 py-2 font-mono">cat_accesosBO</td><td class="px-4 py-2 font-mono">CALL rpt_accesos_tipoBoleto_v1(@id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_detalladoBO</td><td class="px-4 py-2 font-mono">cat_accesosBO</td><td class="px-4 py-2 font-mono">CALL rpt_accesos_detallado(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_promocionesBO</td><td class="px-4 py-2 font-mono">cat_accesosBO</td><td class="px-4 py-2 font-mono">CALL rpt_accesos_promocion(id_evento)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_disponibilidadEvento_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosBO</td><td class="px-4 py-2 font-mono">CALL rpt_disponibilidadEvento_select_v1(id_evento, 0)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.1 SPs de ventas y cortes</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP (CALL)</th>
+              <th class="px-4 py-2 font-semibold">Parámetros de entrada</th>
+              <th class="px-4 py-2 font-semibold">Columnas clave de salida</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_boletos_por_zona_v1</td><td class="px-4 py-2 font-mono">id_evento, id_usuario, fechaI, fechaF</td><td class="px-4 py-2">des_zona, boletos, precio_bol, efectivo, tarjeta, credito, otro, gran_total</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_evento_zona</td><td class="px-4 py-2 font-mono">id_usuario, fechaI, fechaF</td><td class="px-4 py-2">nom_evento, boletos, efectivo, tarjeta, credito, otro, gran_total</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_corte_caja_parcial</td><td class="px-4 py-2 font-mono">id_evento, id_usuario, fechaI</td><td class="px-4 py-2">Resumen de caja parcial</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_general_vendido_v2</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">totalcortesias, boletosventaslinea, ventaslinea, boletosventasoxxo, ventasoxxo, boletosventastaquillastarjeta, ventastaquillastarjeta, boletosventastaquillasefectivo, ventastaquillasefectivo</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_Evento</td><td class="px-4 py-2 font-mono">id_evento, opcion, fechaI, fechaF</td><td class="px-4 py-2">nom_evento, fecha_registro, tipopromocion, des_zona, precioboleto, totalBoletos, totalpagar</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_con_comision</td><td class="px-4 py-2 font-mono">id_evento, fechaI, fechaF, id_usuario, horaI, horaF</td><td class="px-4 py-2">Detalle de venta con comisiones por usuario</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenes</td><td class="px-4 py-2 font-mono">id_evento, id_usuario, fechaI, fechaF</td><td class="px-4 py-2">id_venta, nom_evento, fecha_registro, opc_venta, des_tipoventa, num_asientos, num_total, Des_boleto</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ordenes_detalle</td><td class="px-4 py-2 font-mono">id_evento, id_usuario, fechaI, fechaF</td><td class="px-4 py-2">id_venta, QRventa, nom_evento, des_tipo_boleto, des_zona, nom_seccion, asiento, precio_venta, descuento, subTotal, QRboleto, UsuarioWeb, Cliente, des_estado, des_ciudad, nombre_vendedor, referencia, num_empleado</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_dia_conekta</td><td class="px-4 py-2 font-mono">fechaI, fechaF</td><td class="px-4 py-2">nom_evento, boletos, Efectivo, CargoEfectivo, totalEfectivo, Tarjeta, CargoTarjeta, totalTarjeta, Netpay, Spei, Oxxo, Aplazo, gran_total</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_ventas_dia_eduardo_conekta</td><td class="px-4 py-2 font-mono">fechaI, fechaF</td><td class="px-4 py-2">Igual que anterior más columnas comisionTotal* y comisionKynetick* por método de pago</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">5.2 SPs de accesos</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP (CALL)</th>
+              <th class="px-4 py-2 font-semibold">Parámetros</th>
+              <th class="px-4 py-2 font-semibold">Columnas clave</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">Resumen de accesos escaneados</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_tipoBoleto_v1</td><td class="px-4 py-2 font-mono">@id_evento (parametrizado)</td><td class="px-4 py-2">Accesos agrupados por tipo de boleto</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_int</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">Accesos para Crystal (versión Crystal del mismo dato)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_detallado</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">Evento, Ingreso, Zona, Seccion, asiento, Tipo, Transaccion, QRboleto</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_accesos_promocion</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">Accesos agrupados por promoción</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">5.3 SPs de finiquito, disponibilidad y listado de usuarios</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP (CALL)</th>
+              <th class="px-4 py-2 font-semibold">Archivo DAL</th>
+              <th class="px-4 py-2 font-semibold">Parámetros</th>
+              <th class="px-4 py-2 font-semibold">Uso</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">rpt_finiquito_v2</td><td class="px-4 py-2 font-mono">ctl_finiquitos_eventoDAL</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">Crystal → Finiquito.rpt</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_disponibilidadEvento_select_v1</td><td class="px-4 py-2 font-mono">mae_eventosDAL</td><td class="px-4 py-2 font-mono">id_evento, 0</td><td class="px-4 py-2">Disponibilidad de aforo por zona</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_disponibilidadEventoSecciones_select</td><td class="px-4 py-2 font-mono">mae_eventosDAL</td><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">Disponibilidad por sección</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_listado_usuarioXmunicipio</td><td class="px-4 py-2 font-mono">cat_usuariosWebDAL</td><td class="px-4 py-2 font-mono">id_estado, id_municipio, id_evento</td><td class="px-4 py-2">Listado de usuarios web para Excel</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">5.4 Entidades de resultado</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Entidad</th>
+              <th class="px-4 py-2 font-semibold">Campos representativos</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Entity.custom.mae_ventasEntityCustom</td><td class="px-4 py-2">Campos de resumen de venta: zona, boletos, totales por método de pago</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Entity.rpt_ventas_selectEntity</td><td class="px-4 py-2">Tipo de boleto, precio, totales, comisión</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Entity.cat_accesosEntity</td><td class="px-4 py-2">id_evento, tipo de boleto, conteo de accesos</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Entity.ctl_detalle_ventasEntity</td><td class="px-4 py-2">Zona, sección, asiento, QR, precio, descuento</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Entity.Mae_ventasEntity</td><td class="px-4 py-2">id_venta, nom_evento, método de pago, total</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Entity.ctl_finiquitos_eventoEntity</td><td class="px-4 py-2">Datos económicos del cierre del evento</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Entity.ctl_anticipos_eventoEntity</td><td class="px-4 py-2">Monto, fecha, ruta de imagen de comprobante</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">5.5 Claves de sesión del flujo Crystal</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Clave</th>
+              <th class="px-4 py-2 font-semibold">Tipo</th>
+              <th class="px-4 py-2 font-semibold">Contenido</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Session["DSImpresion"]</td><td class="px-4 py-2 font-mono">DataSet</td><td class="px-4 py-2">Datos para alimentar al ReportDocument</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Session["Ruta"]</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Ruta virtual al .rpt, p. ej. "~/Principal/Reportes/rptCorte.rpt"</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Session["Nombre_archivo"]</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Nombre base del archivo PDF de descarga</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-700">
+            <tr><td class="px-4 py-2"><code>DataSet</code> vacío en <code>imprimir_pdf</code></td><td class="px-4 py-2"><code>Utilerias_DataSetValido</code> retorna <code>false</code>; el WebMethod devuelve <code>0</code>; el JavaScript no abre la ventana del PDF.</td></tr>
+            <tr><td class="px-4 py-2"><code>Session["DSImpresion"] == null</code> en <code>vistaReportePDF</code></td><td class="px-4 py-2">La página no escribe nada en <code>Response</code>; el navegador recibe una página en blanco.</td></tr>
+            <tr><td class="px-4 py-2">Fecha vacía en parámetros de órdenes</td><td class="px-4 py-2">El WebMethod convierte <code>""</code> a <code>"0001/01/01"</code> antes del <code>Convert.ToDateTime</code>; el SP recibe esa fecha como ausencia de filtro.</td></tr>
+            <tr><td class="px-4 py-2">Perfil 1 o 2 en <code>ReporteBloqueos.Bloqueos_select</code></td><td class="px-4 py-2"><code>id_usuario</code> se fija en <code>0</code>; el SP devuelve bloqueos de todos los usuarios del evento.</td></tr>
+            <tr><td class="px-4 py-2">Perfil 1 o 39 en <code>ReporteCorte.usuario_por_evento_select</code></td><td class="px-4 py-2">Devuelve todos los usuarios del evento; otros perfiles solo ven sus subordinados más sí mismo.</td></tr>
+            <tr><td class="px-4 py-2">Excel sin datos</td><td class="px-4 py-2"><code>generaExcel</code> ejecuta <code>Response.Redirect</code> al módulo de origen en lugar de generar el archivo.</td></tr>
+            <tr><td class="px-4 py-2"><code>ReporteGeneralVentas.imprimir_pdf</code></td><td class="px-4 py-2">Agrega una tabla auxiliar <code>tablaA</code> al <code>DataSet</code> con <code>evento_des</code> y <code>des_user</code> para que el <code>.rpt</code> pueda mostrar esos encabezados.</td></tr>
+            <tr><td class="px-4 py-2"><code>anticipo_guardar</code> sin imagen</td><td class="px-4 py-2">Si <code>imageData == ""</code> se reutiliza <code>nombreImagen</code> como ruta; no se escribe ningún archivo al disco.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevo tipo Excel:</strong> agregar un bloque <code>else if (Request["_imprimir"] == "NuevoTipo")</code> en <code>generaExcel/vista.aspx.cs</code>, instanciar el DAL correspondiente y construir el <code>DataTable</code>.</li>
+        <li><strong>Nuevo Crystal Report:</strong> crear el <code>.rpt</code> en <code>Proyecto/Principal/Reportes/</code>, agregar un WebMethod <code>imprimir_pdf</code> en la vista que almacene el <code>DataSet</code> en sesión con la nueva ruta; <code>vistaReportePDF</code> lo renderiza sin cambios.</li>
+        <li><strong>Soporte de fechas nulas:</strong> el patrón <code>DateTime.Parse("0001/01/01")</code> actúa como centinela para "sin filtro de fecha"; puede formalizarse con un parámetro nullable en nuevos SPs.</li>
+        <li><strong>Rutas de imágenes de comprobante (Finiquito):</strong> los campos <code>path</code>, <code>pathWeb</code>, <code>pathWebWebhook</code> son <code>static string</code> en el code-behind; pueden externalizarse a <code>Web.config → appSettings</code> para portabilidad entre entornos.</li>
+        <li><strong>Nuevos parámetros de filtro:</strong> se actualiza la firma del DAL, del BO, del método de Facade y el WebMethod de la vista correspondiente; los demás módulos no se ven afectados.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Reportes (Crystal, PDF, Excel) — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

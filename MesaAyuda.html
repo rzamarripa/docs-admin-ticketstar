@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Mesa de Ayuda · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Mesa de Ayuda</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Pantalla de soporte interno del sistema administrador (boletera TicketStar): registro y
+        consulta de tickets de ayuda, catálogo de motivos, catálogo de estatus, y notificación
+        al área de sistemas por WhatsApp vía UltraMsg.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">UltraMsg API · WhatsApp</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400 mr-2">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al personal administrador <strong>levantar, consultar y actualizar tickets de soporte</strong> vinculados
+        a ventas o eventos. Cada ticket registra los datos del cliente afectado, el número de transacción,
+        el evento relacionado (opcional), el método de pago, una descripción del problema con su motivo
+        (catálogo <code class="bg-slate-200 px-1 rounded">cat_motivos</code>) y la solución, además del estatus del caso (catálogo
+        <code class="bg-slate-200 px-1 rounded">cat_estatusReportes</code>).
+      </p>
+      <p class="mt-3">
+        Cuando el estatus asignado es <strong>"En sistema" (id 5)</strong>, el módulo dispara automáticamente una
+        notificación por WhatsApp a los números del área de sistemas usando la API de UltraMsg.
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Mostrar la lista de todos los tickets registrados (<code class="bg-slate-200 px-1 rounded">ctl_reportes_select</code>).</li>
+        <li>Mostrar el detalle de un ticket existente.</li>
+        <li>Levantar un ticket nuevo o editar uno existente (<code class="bg-slate-200 px-1 rounded">ctl_reportes_guardar</code>).</li>
+        <li>Proveer los catálogos de soporte: motivos, estatus, eventos, métodos de pago.</li>
+        <li>Enviar notificación WhatsApp al área de sistemas cuando el estatus es "En sistema".</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/MesaAyuda/vista.aspx</td>
+              <td class="px-4 py-2">UI (WebForms)</td>
+              <td class="px-4 py-2 font-sans">Markup con modales, formulario de ticket, tabla de resultados y sección de detalle. MasterPage: <code>SiteMenu.Master</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/MesaAyuda/vista.aspx.cs</td>
+              <td class="px-4 py-2">UI code-behind</td>
+              <td class="px-4 py-2 font-sans"><code>Page_Load</code> (guard de sesión) y todos los <code>[WebMethod]</code> AJAX del módulo.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Proyecto/Principal/MesaAyuda/js/vista2.7.js</td>
+              <td class="px-4 py-2">UI JavaScript</td>
+              <td class="px-4 py-2 font-sans">Lógica cliente: construcción de tabla, apertura de formulario, validaciones, llamadas AJAX a los WebMethods y exportación a Excel.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/ctl_reportesEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO del ticket de ayuda.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_motivosEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO del catálogo de motivos.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_estatusReportesEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO del catálogo de estatus de reporte.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/Entity/cat_contactoWebEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2 font-sans">DTO de contacto web (nombre, apellido, correo, teléfono, mensaje).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/ctl_reportesBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Lógica de consulta y guardado de tickets.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_motivosBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Consulta del catálogo de motivos.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_estatusResportesBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Consulta del catálogo de estatus de reportes.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/cat_contactoWebBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2 font-sans">Guardado de contacto web.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/ctl_reportesDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL para <code>ctl_reportes</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_motivosDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL para <code>cat_motivos</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_estatusReportesDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL para <code>cat_estatusReportes</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileDAL/cat_contactoWebDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2 font-sans">Acceso MySQL para <code>cat_contactoWeb</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2 font-sans">Expone todos los métodos de negocio a la capa UI.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Carga inicial — lista de tickets</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Proyecto/Principal/MesaAyuda/vista.aspx
+  ▼
+[UI] vista.Page_Load
+  │  Session["datosUsuario"] nulo? → Redirect login
+  │  !IsPostBack: sin carga adicional de datos (JS toma control)
+  ▼
+[JS] $(document).ready → mostrarTablaPrincipal(0)
+  │  POST AJAX → vista.aspx/ctl_reportes_select  {id_reporte: 0}
+  ▼
+[WebMethod] ctl_reportes_select(id_reporte=0)
+  ▼
+[Facade] ctl_reportes_select(0, ref _error, ref _numError)
+  ▼
+[BO] ctl_reportesBO.ctl_reportes_selectBO(0, ...)
+  ▼
+[DAL] ctl_reportesDAL.ctl_reportes_selectDAL(0, ...)
+  │  CALL ctl_reportes_select(0)
+  ▼
+[BD MySQL] SP: devuelve todos los tickets (cuando id=0) o uno específico
+  │  DataSet → BO proyecta a List&lt;ctl_reportesEntity&gt; via LINQ
+  ▼
+[JS] Renderiza tabla DataTable con columnas:
+     N° TICKET, TRANSACCION, EVENTO, FECHA REGISTRO, NOMBRE, CORREO, ESTATUS, OPCIONES</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Levantar / editar un ticket</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] Click #btnLevantarTicket (nuevo) o #btnEditar (editar)
+  │  Muestra #divFormulario, oculta #divPrincipal
+  │  Llama en paralelo: estatusReportes(), Motivos(), Evento_select(), consultarMetodosPago(0)
+  ▼
+[WebMethod] reporteEstatus()     → Facade.cat_estatusReportes() → cat_estatusResportesBO
+                                   → CALL cat_estatusreportes_select()
+[WebMethod] Motivos()            → Facade.cat_motivos_select()  → cat_motivosBO
+                                   → CALL cat_motivos_select()
+[WebMethod] mae_eventos_select() → Facade.Eventos_promotor_select(id_usuario)
+                                   → CALL mae_eventos de BO correspondiente
+[WebMethod] metodosPago(0)       → Facade.metodosPago_select(0)
+                                   → CALL métodos de pago de Mae_ventasBO
+  ▼
+[JS] Usuario llena el formulario:
+     txtNombre, txtCorreo, txtTelefono, txtTransaccion02,
+     input-datalist (evento, puede marcar "No aplica"),
+     tablaMetodosPago (checkboxes), cmbMotivos, cmbEstatus,
+     txtProblema, txtSolucion
+  │  GuardarReporteNuevo(): valida todos los campos
+  ▼
+[WebMethod] ctl_reportes_guardar(reporte: ctl_reportesEntity)
+  ▼
+[Facade] ctl_reportes_guardar(reporte, id_usuario, ...)
+  ▼
+[BO] ctl_reportesBO.ctl_reportes_guardarBO(reporte, id_usuario, ...)
+  ▼
+[DAL] ctl_reportesDAL.ctl_reportes_guardarDAL(reporte, id_usuario, ...)
+  │  CALL ctl_reportes_guardar(id_reporte, nom_cliente, correo_cliente,
+  │       tel_cliente, id_venta, id_evento, id_metodoPago, des_problema,
+  │       id_motivo, des_solucion, id_estatus, id_usuario)
+  │  Retorna id_reporte (int) del registro creado/actualizado
+  ▼
+[JS] Si id_estatus == 5 ("En sistema"):
+  │  POST AJAX → vista.aspx/NotificacionSistemas {transaccion, id_ticket}
+  ▼
+[WebMethod] NotificacionSistemas(transaccion, id_ticket)
+  │  Envía POST a api.ultramsg.com (UltraMsg) para cada número en lista configurada
+  │  Mensaje: "Se ha turnado el ticket {id_ticket} ... Transaccion: {transaccion}"
+  ▼
+[JS] modalMensaje(2, "El reporte se ha guardado de forma exitosa")
+     location.reload()</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Ver detalle de un ticket</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[JS] Click .btnDetalle (data-idventa = id_reporte)
+  │  POST AJAX → vista.aspx/ctl_reportes_select {id_reporte: &lt;id&gt;}
+  ▼
+[WebMethod] ctl_reportes_select(id_reporte)
+  │  Mismo flujo que 3.1, con id_reporte específico
+  ▼
+[JS] Llena #divDetalle:
+     pUsuario, pCorreo, pTel, pEstatus, pMetodoPago,
+     pNomEvento, pFechaRegistro, pTransaccion,
+     pProblema, pSolucion, titleDetail
+     Muestra #btnEditar</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL propagan estado de error mediante
+        <code>ref string _error, ref int _numeroError</code>. La fachada <code>Facade</code> es la única superficie
+        <code>public</code> de negocio.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — code-behind (vista.aspx.cs)</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">vista.Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Principal/MesaAyuda/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Intenta leer <code>Session["datosUsuario"]</code>; si es <code>null</code> → <code>Response.Redirect</code> al login.</li>
+            <li>Si no es <code>null</code>, re-asigna la misma variable local <code>usuario</code> (verificación defensiva).</li>
+            <li><code>!IsPostBack</code>: bloque vacío; la carga de datos ocurre íntegramente en el cliente vía AJAX.</li>
+            <li>En <code>catch</code>: llama a <code>Mensaje(ex.Message)</code> que registra una alerta JavaScript.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> garantiza que la página no sea accesible sin sesión activa.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] ctl_reportes_select(int id_reporte)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static List&lt;ctl_reportesEntity&gt; ctl_reportes_select(int id_reporte)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_reporte</code> — si es <code>0</code>, el SP devuelve todos los tickets; si es <code>&gt;0</code>, devuelve solo el ticket con ese id.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;Entity.ctl_reportesEntity&gt;</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>Facade</code>.</li>
+            <li>Llama <code>_F.ctl_reportes_select(id_reporte, ref _error, ref _numError)</code>.</li>
+            <li>Retorna la lista directamente.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> lectura. Alimenta la tabla principal y la vista de detalle.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] ctl_reportes_guardar(Entity.ctl_reportesEntity reporte) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">núcleo del guardado</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int ctl_reportes_guardar(ctl_reportesEntity reporte)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>reporte</code> — entidad con todos los campos del ticket (ver sección 5.1). El <code>id_usuario</code> se lee de <code>Session["datosUsuario"][0].id_usuario</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — id del reporte creado/actualizado devuelto por el SP.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>usuario</code> desde <code>Session["datosUsuario"]</code>.</li>
+            <li>Llama <code>_F.ctl_reportes_guardar(reporte, usuario[0].id_usuario, ref _error, ref _numError)</code>.</li>
+            <li>Retorna el entero.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> crea o actualiza un ticket en BD; el cliente usa el id retornado para la notificación WhatsApp si el estatus es 5.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] reporteEstatus()</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static List&lt;cat_estatusReportesEntity&gt; reporteEstatus()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_estatusReportesEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.cat_estatusReportes(ref _error, ref _numError)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> lectura. Puebla el <code>&lt;select id="cmbEstatus"&gt;</code> en el formulario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] Motivos()</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static List&lt;cat_motivosEntity&gt; Motivos()</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_motivosEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.cat_motivos_select(ref _error, ref _numError)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> lectura. Puebla el <code>&lt;select id="cmbMotivos"&gt;</code> en el formulario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] mae_eventos_select() <span class="text-xs text-slate-400">(sobrecarga sin parámetros)</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.mae_eventosEntityInterface mae_eventos_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno; el id del usuario se extrae de la sesión.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>mae_eventosEntityInterface</code> (<code>datos</code>, <code>error</code>, <code>numeroError</code>).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>usuario</code> de sesión.</li>
+            <li>Llama <code>Facade.Eventos_promotor_select(usuario[0].id_usuario, ...)</code>.</li>
+            <li>Empaqueta resultado.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> lectura. Puebla el <code>datalist</code> de selección de evento en el formulario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] metodosPago(int iEvento)</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Entity.custom.cat_metodosPagoEntityInterface metodosPago(int iEvento)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_metodosPagoEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.metodosPago_select(iEvento, ...)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> lectura. Genera los checkboxes de método de pago en el formulario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] NotificacionSistemas(string transaccion, int id_ticket) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">WhatsApp</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static void NotificacionSistemas(string transaccion, int id_ticket)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>transaccion</code> (número de transacción del ticket), <code>id_ticket</code> (id del reporte guardado).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Itera sobre una lista interna de tres números de teléfono.</li>
+            <li>Para cada número, construye un <code>RestRequest</code> POST a <code>https://api.ultramsg.com/{instanceId}/messages/chat</code>.</li>
+            <li>Agrega parámetros: <code>token</code>, <code>to</code>, <code>filename</code> (<code>"Boletos.pdf"</code>), <code>body</code> con el mensaje de notificación.</li>
+            <li>Ejecuta la solicitud con <code>RestClient.Execute(request)</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> envía mensajes WhatsApp a los contactos del área de sistemas informando el número de ticket y transacción.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">[WebMethod] ventas_select(...), enviar_Boleto(...), procesadores_pago(...) y demás WebMethods de ventas</h4>
+          <p class="mt-2 text-sm">
+            Estos métodos son funciones de consulta y operación de ventas heredadas del módulo de ventas
+            y reutilizadas desde la Mesa de Ayuda para operaciones como reenvío de boleto, cancelación,
+            reimpresión y consulta de procesadores de pago. Su documentación exhaustiva corresponde al
+            módulo Ventas. En el contexto de Mesa de Ayuda funcionan como herramientas de soporte que
+            el agente puede usar para resolver el ticket.
+          </p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">private void Mensaje(string sAviso)</h4>
+          <p class="mt-2 text-sm">Registra un bloque de script <code>alert(...)</code> en la respuesta de la página WebForms.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 Capa BO</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_reportesBO.ctl_reportes_selectBO(int id_reporte, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/mobileBO/ctl_reportesBO.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;Entity.ctl_reportesEntity&gt;</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>ctl_reportesDAL</code> y llama <code>ctl_reportes_selectDAL(id_reporte, ...)</code>.</li>
+            <li>Valida el <code>DataSet</code> con <code>Utilerias.Utilerias_DataSetValido</code>.</li>
+            <li>Proyecta cada fila a <code>ctl_reportesEntity</code> via LINQ <code>AsEnumerable().Select(r =&gt; new Entity.ctl_reportesEntity { ... })</code>. Mapeo: <code>id_reporte</code>, <code>nom_cliente</code>, <code>correo_cliente</code>, <code>tel_cliente</code>, <code>id_evento</code>, <code>nom_evento</code>, <code>id_venta</code>, <code>id_metodoPago</code>, <code>nom_metodoPago</code>, <code>des_problema</code>, <code>id_motivo</code>, <code>des_motivo</code>, <code>des_solucion</code>, <code>id_estatus</code>, <code>des_estatus</code>, <code>id_usuarioRegistro</code> (→ <code>id_usuario</code>), <code>fec_registro</code> (→ <code>fec_registroString</code>), <code>fecha_evento</code> (nullable → <code>fec_evento</code>).</li>
+            <li>Captura excepciones de mapeo con <code>_numeroError=3</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_reportesBO.ctl_reportes_guardarBO(ctl_reportesEntity reporte, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> (id del reporte persistido).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directamente a <code>ctl_reportesDAL.ctl_reportes_guardarDAL</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_motivosBO.cat_motivos_selectBO(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/mobileBO/cat_motivosBO.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;Entity.cat_motivosEntity&gt;</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>cat_motivosDAL.cat_motivos_selectDAL(...)</code> → <code>DataSet</code>.</li>
+            <li>Valida con <code>Utilerias_DataSetValido</code>.</li>
+            <li>Proyecta: <code>id_motivo = r.Field&lt;int&gt;("id_motivos")</code>, <code>des_motivo = r.Field&lt;string&gt;("des_motivo")</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_estatusResportesBO.cat_estatusReportes_selectBO(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/mobileBO/cat_estatusResportesBO.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;Entity.cat_estatusReportesEntity&gt;</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>cat_estatusReportesDAL.cat_estatusReportes_selectDAL(...)</code> → <code>DataSet</code>.</li>
+            <li>Valida y proyecta: <code>id_estatusReportes</code>, <code>des_estatus</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_contactoWebBO.cat_contactoWeb_guardarBO(string Nombre, string apellido, string correo, string telefono, string mensaje, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/mobileBO/cat_contactoWebBO.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directamente a <code>cat_contactoWebDAL.cat_contactoWeb_guardarDAL</code>.</p>
+          <p class="mt-1 text-sm"><strong>Nota:</strong> expuesto en Facade como <code>contactoWeb_guardar(...)</code>. No es invocado desde <code>MesaAyuda/vista.aspx.cs</code>; pertenece al flujo de contacto web externo.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Capa DAL</h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_reportesDAL.ctl_reportes_selectDAL(int id_reporte, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/mobileDAL/ctl_reportesDAL.cs</code></p>
+          <p class="mt-1 text-sm"><strong>SQL:</strong> <code>CALL ctl_reportes_select(&lt;id_reporte&gt;)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo (Patrón B):</strong> abre <code>MySqlConnection</code>, crea <code>MySqlCommand</code>, usa <code>MySqlDataAdapter.Fill(ds)</code>, cierra conexión, retorna <code>DataSet</code>. En excepción: <code>throw</code> (propaga al BO).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_reportesDAL.ctl_reportes_guardarDAL(ctl_reportesEntity reporte, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_reportes_guardar(id_reporte, nom_cliente, correo_cliente, tel_cliente, id_venta, id_evento, id_metodoPago, des_problema, id_motivo, des_solucion, id_estatus, id_usuario)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo (Patrón A):</strong> abre conexión, <code>ExecuteReader()</code>, lee primera fila con <code>GetInt32(0)</code> (el id del reporte guardado), cierra conexión. En excepción: <code>_error = _ex.Message; _numeroError = 3</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — id del reporte (nuevo o existente).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_motivosDAL.cat_motivos_selectDAL(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_motivos_select()</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo (Patrón B):</strong> <code>MySqlDataAdapter.Fill(ds)</code>. En excepción: <code>throw</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_estatusReportesDAL.cat_estatusReportes_selectDAL(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_estatusreportes_select()</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo (Patrón B):</strong> <code>MySqlDataAdapter.Fill(ds)</code>. En excepción: <code>throw</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_contactoWebDAL.cat_contactoWeb_guardarDAL(string nom_contacto, string ape_contacto, string correo_contacto, string telefono, string mensaje, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_contactoWeb_guardar('&lt;nom&gt;', '&lt;ape&gt;', '&lt;telefono&gt;', '&lt;correo&gt;', '&lt;mensaje&gt;')</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo (Patrón A):</strong> <code>ExecuteReader()</code>, lee <code>GetInt32(0)</code> de la primera fila si existe. En excepción: <code>_error / _numeroError = 3</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code class="text-base">ctl_reportesEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo C#</th>
+              <th class="px-4 py-2 font-semibold">Columna BD</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">id_reporte</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_reporte</td><td class="px-4 py-2 font-sans">PK del ticket. 0 al crear.</td></tr>
+            <tr><td class="px-4 py-2">nom_cliente</td><td class="px-4 py-2">string</td><td class="px-4 py-2">nom_cliente</td><td class="px-4 py-2 font-sans">Nombre del cliente afectado.</td></tr>
+            <tr><td class="px-4 py-2">correo_cliente</td><td class="px-4 py-2">string</td><td class="px-4 py-2">correo_cliente</td><td class="px-4 py-2 font-sans">Correo del cliente.</td></tr>
+            <tr><td class="px-4 py-2">tel_cliente</td><td class="px-4 py-2">string</td><td class="px-4 py-2">tel_cliente</td><td class="px-4 py-2 font-sans">Teléfono del cliente.</td></tr>
+            <tr><td class="px-4 py-2">id_venta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_venta</td><td class="px-4 py-2 font-sans">Número de transacción/venta relacionada.</td></tr>
+            <tr><td class="px-4 py-2">id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_evento</td><td class="px-4 py-2 font-sans">Evento relacionado; 0 si no aplica.</td></tr>
+            <tr><td class="px-4 py-2">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">nom_evento</td><td class="px-4 py-2 font-sans">Nombre del evento (join en SP).</td></tr>
+            <tr><td class="px-4 py-2">id_metodoPago</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_metodoPago</td><td class="px-4 py-2 font-sans">FK al método de pago.</td></tr>
+            <tr><td class="px-4 py-2">nom_metodoPago</td><td class="px-4 py-2">string</td><td class="px-4 py-2">nom_metodoPago</td><td class="px-4 py-2 font-sans">Nombre del método (join en SP).</td></tr>
+            <tr><td class="px-4 py-2">des_problema</td><td class="px-4 py-2">string</td><td class="px-4 py-2">des_problema</td><td class="px-4 py-2 font-sans">Descripción del problema.</td></tr>
+            <tr><td class="px-4 py-2">id_motivo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_motivo</td><td class="px-4 py-2 font-sans">FK a cat_motivos.</td></tr>
+            <tr><td class="px-4 py-2">des_motivo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">des_motivo</td><td class="px-4 py-2 font-sans">Descripción del motivo (join).</td></tr>
+            <tr><td class="px-4 py-2">des_solucion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">des_solucion</td><td class="px-4 py-2 font-sans">Descripción de la solución aplicada.</td></tr>
+            <tr><td class="px-4 py-2">id_estatus</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_estatus</td><td class="px-4 py-2 font-sans">FK a cat_estatusReportes.</td></tr>
+            <tr><td class="px-4 py-2">des_estatus</td><td class="px-4 py-2">string</td><td class="px-4 py-2">des_estatus</td><td class="px-4 py-2 font-sans">Descripción del estatus (join).</td></tr>
+            <tr><td class="px-4 py-2">id_usuario</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_usuarioRegistro</td><td class="px-4 py-2 font-sans">FK al usuario del sistema que registró.</td></tr>
+            <tr><td class="px-4 py-2">fec_registro</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">fec_registro</td><td class="px-4 py-2 font-sans">Fecha de creación del ticket.</td></tr>
+            <tr><td class="px-4 py-2">fec_registroString</td><td class="px-4 py-2">string</td><td class="px-4 py-2">—</td><td class="px-4 py-2 font-sans">Representación string de fec_registro.</td></tr>
+            <tr><td class="px-4 py-2">fec_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">fecha_evento</td><td class="px-4 py-2 font-sans">Fecha del evento (nullable).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.2 Entidad <code class="text-base">cat_motivosEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Columna BD</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">id_motivo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_motivos</td></tr>
+            <tr><td class="px-4 py-2">des_motivo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">des_motivo</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.3 Entidad <code class="text-base">cat_estatusReportesEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Columna BD</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">id_estatusReportes</td><td class="px-4 py-2">int</td><td class="px-4 py-2">id_estatusReportes</td></tr>
+            <tr><td class="px-4 py-2">des_estatus</td><td class="px-4 py-2">string</td><td class="px-4 py-2">des_estatus</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.4 Entidad <code class="text-base">cat_contactoWebEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">id_contacto</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">PK.</td></tr>
+            <tr><td class="px-4 py-2">nom_contacto</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre.</td></tr>
+            <tr><td class="px-4 py-2">ape_contacto</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Apellido.</td></tr>
+            <tr><td class="px-4 py-2">correo_contacto</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Correo.</td></tr>
+            <tr><td class="px-4 py-2">telefono</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Teléfono.</td></tr>
+            <tr><td class="px-4 py-2">mensaje</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Texto libre del mensaje.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.5 Stored Procedures</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">CALL</th>
+              <th class="px-4 py-2 font-semibold">Entrada</th>
+              <th class="px-4 py-2 font-semibold">Salida</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_reportes_select</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_reportes_select(@id_reporte)</td>
+              <td class="px-4 py-2"><code>id_reporte INT</code> (0 = todos)</td>
+              <td class="px-4 py-2">Conjunto de filas con join a evento, motivo, estatus, método de pago.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">ctl_reportes_guardar</td>
+              <td class="px-4 py-2 font-mono">CALL ctl_reportes_guardar(@id_reporte, @nom_cliente, @correo_cliente, @tel_cliente, @id_venta, @id_evento, @id_metodoPago, @des_problema, @id_motivo, @des_solucion, @id_estatus, @id_usuario)</td>
+              <td class="px-4 py-2">Campos completos del ticket</td>
+              <td class="px-4 py-2">Primera columna de la primera fila: <code>id_reporte</code> del registro creado/actualizado.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_motivos_select</td>
+              <td class="px-4 py-2 font-mono">CALL cat_motivos_select()</td>
+              <td class="px-4 py-2">—</td>
+              <td class="px-4 py-2">Filas: <code>id_motivos</code>, <code>des_motivo</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_estatusreportes_select</td>
+              <td class="px-4 py-2 font-mono">CALL cat_estatusreportes_select()</td>
+              <td class="px-4 py-2">—</td>
+              <td class="px-4 py-2">Filas: <code>id_estatusReportes</code>, <code>des_estatus</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">cat_contactoWeb_guardar</td>
+              <td class="px-4 py-2 font-mono">CALL cat_contactoWeb_guardar(@nom, @ape, @telefono, @correo, @mensaje)</td>
+              <td class="px-4 py-2">Datos del contacto</td>
+              <td class="px-4 py-2">Primera columna: id asignado.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.6 Estatus del ticket (valores conocidos del catálogo)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">id_estatus</th><th class="px-4 py-2 font-semibold">Etiqueta JS</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">1</td><td class="px-4 py-2 font-sans">Nuevo</td></tr>
+            <tr><td class="px-4 py-2">2</td><td class="px-4 py-2 font-sans">Abierto</td></tr>
+            <tr><td class="px-4 py-2">3</td><td class="px-4 py-2 font-sans">Pendiente</td></tr>
+            <tr><td class="px-4 py-2">4</td><td class="px-4 py-2 font-sans">En progreso</td></tr>
+            <tr><td class="px-4 py-2">5</td><td class="px-4 py-2 font-sans font-semibold text-sky-700">En sistema (dispara WhatsApp)</td></tr>
+            <tr><td class="px-4 py-2">6</td><td class="px-4 py-2 font-sans">Resuelto</td></tr>
+            <tr><td class="px-4 py-2">7</td><td class="px-4 py-2 font-sans">Cerrado</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2 font-mono text-xs">id_reporte = 0</td><td class="px-4 py-2">El SP devuelve todos los tickets; se usa al cargar la tabla inicial.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">id_reporte &gt; 0</td><td class="px-4 py-2">Devuelve solo el ticket con ese id; se usa al abrir el detalle.</td></tr>
+            <tr><td class="px-4 py-2">Campo "No aplica" marcado en el formulario</td><td class="px-4 py-2"><code>id_evento = 0</code> se envía al SP; la tabla muestra "NO APLICA" en la columna evento.</td></tr>
+            <tr><td class="px-4 py-2"><code>id_estatus = 5</code> al guardar</td><td class="px-4 py-2">El cliente dispara <code>NotificacionSistemas</code> con la transacción y el id del ticket generado por el SP.</td></tr>
+            <tr><td class="px-4 py-2"><code>ctl_reportes_guardarDAL</code> no retorna filas</td><td class="px-4 py-2"><code>_Respuesta</code> queda en 0; el cliente muestra "la respuesta de BD es 0".</td></tr>
+            <tr><td class="px-4 py-2">Nombre, correo, teléfono, transacción, estatus, motivo, problema o solución vacíos</td><td class="px-4 py-2">El JS muestra un <code>modalMensaje(4, ...)</code> y detiene el envío (<code>return false</code>).</td></tr>
+            <tr><td class="px-4 py-2">Teléfono o transacción con caracteres no numéricos</td><td class="px-4 py-2">El JS valida con regex <code>/^\d+$/</code> y muestra error.</td></tr>
+            <tr><td class="px-4 py-2">Correo con formato inválido</td><td class="px-4 py-2">El JS valida con regex de correo antes de enviar.</td></tr>
+            <tr><td class="px-4 py-2">Sesión expirada al invocar un <code>[WebMethod]</code></td><td class="px-4 py-2">El WebMethod no verifica sesión explícitamente (a diferencia del <code>Page_Load</code>); la operación se ejecuta pero sin <code>id_usuario</code> en sesión produciría una excepción de referencia nula.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevos estatus:</strong> se agregan en la tabla <code>cat_estatusReportes</code> de BD y se mapean en el JS del <code>switch</code> de <code>mostrarTablaPrincipal</code> para mostrar la etiqueta correcta en la tabla.</li>
+        <li><strong>Nuevos motivos:</strong> se agregan en la tabla <code>cat_motivos</code>; el select <code>cmbMotivos</code> los carga dinámicamente desde BD.</li>
+        <li><strong>Canales de notificación adicionales:</strong> el método <code>NotificacionSistemas</code> puede extenderse para enviar correo o integrar otras APIs de mensajería cuando el estatus cambie a valores distintos de 5.</li>
+        <li><strong>Filtrado de tickets:</strong> <code>divPrincipal</code> en el markup contiene controles de fecha comentados (<code>txtFechaInicio</code>, <code>txtFechaFin</code>); el SP <code>ctl_reportes_select</code> puede adaptarse para aceptar rangos de fecha como parámetros adicionales.</li>
+        <li><strong>Exportación a Excel:</strong> el botón <code>#btnExcel</code> y la función <code>ExportarExcel</code> ya están implementados en el JS usando <code>xlsx.bundle.js</code>; actualmente el botón permanece oculto.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Mesa de Ayuda — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

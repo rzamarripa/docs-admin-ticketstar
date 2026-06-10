@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Capa de Acceso a Datos (mobileDAL) · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Capa de Acceso a Datos (mobileDAL)</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Class Library (.NET 4.7.2, namespace <code class="bg-white/10 px-1 rounded">mobileDAL</code>) que encapsula toda comunicación
+        con la base de datos MySQL: ejecuta stored procedures, mapea resultados a entidades y propaga errores a la capa BO.
+        Documenta estructura, patrones de acceso (A, B, C, Heredado), infraestructura de conexión (<code class="bg-white/10 px-1 rounded">FabricaConexiones</code> / <code class="bg-white/10 px-1 rounded">AutoSproc</code>)
+        y métodos DAL representativos del codebase.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET / .NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySqlConnector</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">AutoSproc · Reflection.Emit</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400 mr-2">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        <code class="bg-slate-200 px-1 rounded">mobileDAL</code> es la <strong>capa de acceso a datos</strong> del sistema TicketStar.
+        Es un Class Library (.NET 4.7.2, namespace <code class="bg-slate-200 px-1 rounded">mobileDAL</code>) que encapsula
+        toda comunicación con la base de datos MySQL. Su responsabilidad es exclusiva: construir y ejecutar sentencias
+        <code class="bg-slate-200 px-1 rounded">CALL sp_nombre(...)</code> sobre stored procedures, obtener los resultados
+        y devolverlos al llamador (capa BO) en la forma de <code class="bg-slate-200 px-1 rounded">DataSet</code>,
+        <code class="bg-slate-200 px-1 rounded">List&lt;Entity&gt;</code> o <code class="bg-slate-200 px-1 rounded">int</code>.
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Obtener la cadena de conexión desde el Singleton <code class="bg-slate-200 px-1 rounded">Entity.Parametros.GetInstance().connectionMySQL</code>.</li>
+        <li>Abrir una conexión <code class="bg-slate-200 px-1 rounded">MySqlConnection</code>, ejecutar el stored procedure correspondiente y cerrarla.</li>
+        <li>Mapear el resultado (<code class="bg-slate-200 px-1 rounded">MySqlDataReader</code> o <code class="bg-slate-200 px-1 rounded">MySqlDataAdapter</code>) a la estructura de retorno pedida.</li>
+        <li>Propagar errores de excepción mediante los parámetros <code class="bg-slate-200 px-1 rounded">ref string _error, ref int _numeroError</code>.</li>
+        <li>Proveer, en los DAL de versión heredada, acceso a SQL Server via <code class="bg-slate-200 px-1 rounded">FabricaConexiones</code> + <code class="bg-slate-200 px-1 rounded">AutoSproc</code> (patrón de interfaz dinámica <code class="bg-slate-200 px-1 rounded">ISprocBase</code> / <code class="bg-slate-200 px-1 rounded">SprocFactory</code>).</li>
+      </ol>
+      <p class="mt-4 text-slate-700">
+        La capa BO es la única consumidora de <code class="bg-slate-200 px-1 rounded">mobileDAL</code>; la capa UI nunca instancia clases DAL directamente.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/FabricaConexiones.cs</td><td class="px-4 py-2">Infraestructura: genera <code>SqlConnection</code> (SQL Server) via <code>AutoSproc.SprocFactory</code>. Usada por los DAL heredados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/consultas/C_consultaDAL.cs</td><td class="px-4 py-2">DAL de consulta genérica via <code>AutoSproc</code>; delega en <code>FabricaConexiones</code> y en la interfaz <code>IC_C_consultaDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/mae_usuariosistemaDAL.cs</td><td class="px-4 py-2">DAL de usuarios del sistema: mezcla Patrón C (parametrizado) para login/guardar y Patrón B (concatenación) para funcionalidades.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_clientesDAL.cs</td><td class="px-4 py-2">DAL de clientes: Patrón A (reader) para selects y ExecuteNonQuery para eliminaciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/Mae_ventasDAL.cs</td><td class="px-4 py-2">DAL de ventas: Patrón A con <code>MySqlTransaction</code> en <code>Mae_ventas_SaveDAL</code>; múltiples <code>CALL</code> en una misma transacción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/mae_eventosDAL.cs</td><td class="px-4 py-2">DAL de eventos: Patrón legado via <code>FabricaConexiones</code> + Patrón A MySQL para el select activo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_recintosDAL.cs</td><td class="px-4 py-2">DAL de recintos: Patrón legado (<code>FabricaConexiones</code>) + Patrón A MySQL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_cortes_cajaDAL.cs</td><td class="px-4 py-2">DAL de cortes de caja: Patrón B (DataAdapter).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_accesosDAL.cs</td><td class="px-4 py-2">DAL de accesos/acreditaciones (Patrón A + ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_acreditacionesDAL.cs</td><td class="px-4 py-2">DAL de acreditaciones (Patrón A + ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_FuncionalidadesDAL.cs</td><td class="px-4 py-2">DAL de funcionalidades de perfil (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_estadosDAL.cs</td><td class="px-4 py-2">DAL de catálogo de estados (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_patrocinadoresDAL.cs</td><td class="px-4 py-2">DAL de patrocinadores (ISprocBase + Patrón A MySQL).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_opcionesPreventaDAL.cs</td><td class="px-4 py-2">DAL de opciones de preventa (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_perfilesDAL.cs</td><td class="px-4 py-2">DAL de perfiles (ISprocBase + Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_plantillasDAL.cs</td><td class="px-4 py-2">DAL de plantillas de boleto (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_preguntasFrecuenteDAL.cs</td><td class="px-4 py-2">DAL de preguntas frecuentes (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_temporadasDAL.cs</td><td class="px-4 py-2">DAL de temporadas (ISprocBase + Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_roles_usuarioDAL.cs</td><td class="px-4 py-2">DAL de roles por usuario (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_rolesDAL.cs</td><td class="px-4 py-2">DAL de catálogo de roles (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_sistemasDAL.cs</td><td class="px-4 py-2">DAL de catálogo de sistemas (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_funciones_eventoDAL.cs</td><td class="px-4 py-2">DAL de funciones de evento (ISprocBase + Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_eventos_paqueteDAL.cs</td><td class="px-4 py-2">DAL de paquetes de evento (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_permisosDAL.cs</td><td class="px-4 py-2">DAL de permisos (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_Usuarios_FuncionalidadDAL.cs</td><td class="px-4 py-2">DAL de funcionalidades por usuario (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/customRolesDAL.cs</td><td class="px-4 py-2">DAL de roles personalizados (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_usuarios_SistemasDAL.cs</td><td class="px-4 py-2">DAL de usuarios por sistema (ISprocBase).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/mae_equiposDAL.cs</td><td class="px-4 py-2">DAL de equipos (ISprocBase + Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/promotoresDAL.cs</td><td class="px-4 py-2">DAL de promotores (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/Referencias_AplazoDal.cs</td><td class="px-4 py-2">DAL de referencias Aplazo (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/Referencias_NetPaytDal.cs</td><td class="px-4 py-2">DAL de referencias NetPay (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/serviciosAppDAL.cs</td><td class="px-4 py-2">DAL de configuración de servicios de app (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/configuraciones_appDAL.cs</td><td class="px-4 py-2">DAL de configuraciones de la aplicación (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_descuentoDAL.cs</td><td class="px-4 py-2">DAL de descuentos (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_motivosDAL.cs</td><td class="px-4 py-2">DAL de motivos de baja/bloqueo (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_puntosventaDAL.cs</td><td class="px-4 py-2">DAL de puntos de venta (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_redesSocialesDAL.cs</td><td class="px-4 py-2">DAL de redes sociales de evento (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_tipoPlantillaDAL.cs</td><td class="px-4 py-2">DAL de tipos de plantilla (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_tipoPreventaDAL.cs</td><td class="px-4 py-2">DAL de tipos de preventa (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_tipo_bloqueoDAL.cs</td><td class="px-4 py-2">DAL de tipos de bloqueo (Patrón A).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_usuariosWebDAL.cs</td><td class="px-4 py-2">DAL de usuarios web (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_contactoWebDAL.cs</td><td class="px-4 py-2">DAL de contacto web (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/cat_permisosDAL.cs</td><td class="px-4 py-2">DAL de permisos de catálogo (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_anticipos_eventoDAL.cs</td><td class="px-4 py-2">DAL de anticipos por evento (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_carrusel_eventosDAL.cs</td><td class="px-4 py-2">DAL de carrusel de eventos (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_detalle_ventas_reimpresionDAL.cs</td><td class="px-4 py-2">DAL de reimpresión de boletos (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_finiquitos_eventoDAL.cs</td><td class="px-4 py-2">DAL de finiquitos de evento (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_preventa_eventoDAL.cs</td><td class="px-4 py-2">DAL de preventa por evento (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_reportesDAL.cs</td><td class="px-4 py-2">DAL de reportes operativos (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_secciones_zonasDAL.cs</td><td class="px-4 py-2">DAL de secciones y zonas de recinto (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/mobileDAL/ctl_zonas_recintosDAL.cs</td><td class="px-4 py-2">DAL de zonas de recintos (Patrón B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/AutoSproc/autosp.cs</td><td class="px-4 py-2">Motor de generación dinámica de proxies sobre stored procedures (Reflection.Emit).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/AutoSproc/interfaces/interfaces.cs</td><td class="px-4 py-2">Define <code>ISprocBase</code> (contrato base de conexión/transacción).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Ciclo de vida completo de una solicitud DAL (Patrón A — MySqlDataReader)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[BO] instancia new XxxDAL()
+  │
+  ▼
+[DAL] Constructor (sin lógica en la mayoría; algunos instancian FabricaConexiones + SprocFactory)
+  │
+  ▼
+[DAL] Método XxxDAL(params..., ref string _error, ref int _numeroError)
+  │  string query = "CALL sp_nombre(arg1, arg2)"
+  │  MySqlConnection databaseConnection = new MySqlConnection(
+  │      Entity.Parametros.GetInstance().connectionMySQL)
+  │  MySqlCommand commandDatabase = new MySqlCommand(query, databaseConnection)
+  │  commandDatabase.CommandTimeout = 60
+  │
+  ├─ try
+  │    databaseConnection.Open()
+  │    reader = commandDatabase.ExecuteReader()
+  │    if (reader.HasRows)
+  │      while (reader.Read())
+  │        XxxEntity _r = new XxxEntity()
+  │        _r.id_xxx  = reader.GetInt32(0)
+  │        _r.nom_xxx = reader.GetString(1)
+  │        ...
+  │        _Resultado.Add(_r)
+  │    databaseConnection.Close()
+  │    return _Resultado
+  │
+  └─ catch (Exception _ex)
+       _error = _ex.Message
+       _numeroError = 3
+       return null
+  │
+  ▼
+[BO] recibe List&lt;XxxEntity&gt; (o null si hubo excepción)
+  │  valida con Utilerias_DataSetValido o chequea != null
+  │
+  ▼
+[Facade] retorna al code-behind de la UI</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Ciclo de vida (Patrón B — MySqlDataAdapter + DataSet)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[BO] instancia new XxxDAL()
+  │
+  ▼
+[DAL] Método XxxDAL(params..., ref string _error, ref int _numeroError)
+  │  string query = "CALL sp_nombre(arg1)"
+  │  MySqlConnection databaseConnection = new MySqlConnection(...)
+  │
+  ├─ try
+  │    MySqlCommand cmd = databaseConnection.CreateCommand()
+  │    cmd.CommandText = query
+  │    MySqlDataAdapter adap = new MySqlDataAdapter(cmd)
+  │    DataSet ds = new DataSet()
+  │    adap.Fill(ds)           ← abre y cierra conexión internamente
+  │    databaseConnection.Close()
+  │    return ds
+  │
+  └─ catch
+       throw   (algunos) | _error = ...; _numeroError = 3; return null (otros)
+  │
+  ▼
+[BO] recibe DataSet
+  │  Utilerias_DataSetValido(_ds) + chequea columna "error"
+  │  LINQ: _ds.Tables[0].AsEnumerable().Select(r =&gt; new Entity { ... }).ToList()
+  │
+  ▼
+[Facade] retorna List&lt;Entity&gt; al code-behind</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Ciclo de vida (Patrón C — parámetros nombrados, <code class="bg-slate-800 text-sky-300 px-1 rounded text-xs">using</code> completo)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[BO] instancia new XxxDAL()
+  │
+  ▼
+[DAL] Método XxxDAL(params..., ref string _error, ref int _numeroError)
+  │  string query = "CALL sp_nombre(@param1, @param2)"
+  │
+  │  using (MySqlConnection conn = new MySqlConnection(...))
+  │    using (MySqlCommand cmd = conn.CreateCommand())
+  │      cmd.CommandText = query
+  │      cmd.Parameters.AddWithValue("@param1", valor1)
+  │      cmd.Parameters.AddWithValue("@param2", valor2)
+  │      using (MySqlDataAdapter adap = new MySqlDataAdapter(cmd))
+  │        adap.Fill(ds)
+  │    return ds
+  │  (Dispose automático al salir del bloque using)
+  │
+  └─ catch (Exception ex)
+       _error = ex.Message
+       _numeroError = 1 o 3
+       return null
+  │
+  ▼
+[BO] procesa DataSet devuelto</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Ciclo de vida (Patrón heredado — FabricaConexiones + AutoSproc)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[DAL] Constructor
+  │  fabricaConexiones = new FabricaConexiones()
+  │  proc = (IXxxDAL)SprocFactory.CreateInstance(typeof(IXxxDAL), DBProvider.SQLServer)
+  │    └─ SprocFactory usa Reflection.Emit para generar en tiempo de ejecución
+  │       un proxy que implementa IXxxDAL sobre SqlConnection (SQL Server)
+  │
+  ▼
+[DAL] Método XxxDAL(...)
+  │  using (proc.Connection = (SqlConnection)fabricaConexiones.GeneraConexionBD())
+  │    _ds = proc.NombreSP(args)   ← proxy generado ejecuta CALL/EXEC en SQL Server
+  │    return _ds
+  │
+  └─ catch
+       _error = ...; _numeroError = 3</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención: todos los métodos DAL reciben <code>ref string _error, ref int _numeroError</code> como últimos parámetros.
+        En <code>catch</code>, asignan <code>_error = ex.Message</code> y <code>_numeroError = 3</code> (excepción técnica)
+        o <code>1</code> (error de negocio) y retornan <code>null</code> o <code>0</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Infraestructura — <code class="bg-slate-100 px-1 rounded text-sm">FabricaConexiones</code></h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">FabricaConexiones.GeneraConexionBD()</h4>
+        <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileDAL/FabricaConexiones.cs</code></p>
+        <p class="mt-1 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public System.Data.IDbConnection GeneraConexionBD()</code></p>
+        <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno.</p>
+        <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">IDbConnection</code> (concretamente <code class="bg-slate-100 px-1 rounded">SqlConnection</code>) lista para asignar a <code class="bg-slate-100 px-1 rounded">proc.Connection</code>.</p>
+        <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>Crea <code class="bg-slate-100 px-1 rounded">SqlConnection</code> con <code class="bg-slate-100 px-1 rounded">Entity.Parametros.GetInstance().connectionBD</code> (SQL Server, cadena legado).</li>
+          <li>Llama <code class="bg-slate-100 px-1 rounded">SprocFactory.CreateInstance(typeof(iFabricaConexiones), DBProvider.SQLServer)</code> para obtener el proxy dinámico.</li>
+          <li>Asigna la conexión al proxy: <code class="bg-slate-100 px-1 rounded">proc.Connection = conn</code>.</li>
+          <li>Retorna <code class="bg-slate-100 px-1 rounded">proc.Connection</code>.</li>
+          <li>Si hay excepción: <code class="bg-slate-100 px-1 rounded">Entity.LogController.Instance().AgregarMensaje(ex)</code> y relanza.</li>
+        </ol>
+        <p class="mt-2 text-sm"><strong>Efectos:</strong> Devuelve una conexión sin abrir; el proxy AutoSproc la abre y cierra en cada llamada.</p>
+      </article>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 Infraestructura — <code class="bg-slate-100 px-1 rounded text-sm">C_consultaDAL</code> (AutoSproc)</h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold">C_consultaDAL.consultaDAL(ref string _error, ref int _numeroError)</h4>
+        <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileDAL/consultas/C_consultaDAL.cs</code></p>
+        <p class="mt-1 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public DataSet consultaDAL(ref string _error, ref int _numeroError)</code></p>
+        <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">DataSet</code>.</p>
+        <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>En constructor: instancia <code class="bg-slate-100 px-1 rounded">FabricaConexiones</code> y crea proxy <code class="bg-slate-100 px-1 rounded">IC_C_consultaDAL</code> via <code class="bg-slate-100 px-1 rounded">SprocFactory</code>.</li>
+          <li>En el método: asigna <code class="bg-slate-100 px-1 rounded">proc.Connection = fabricaConexiones.GeneraConexionBD()</code>.</li>
+          <li>Llama <code class="bg-slate-100 px-1 rounded">proc.consulta()</code> — el proxy ejecuta el stored procedure <code class="bg-slate-100 px-1 rounded">consulta</code> en SQL Server.</li>
+          <li>Si excepción: registra en <code class="bg-slate-100 px-1 rounded">LogController</code>, asigna <code class="bg-slate-100 px-1 rounded">_error</code> y <code class="bg-slate-100 px-1 rounded">_numeroError = 3</code>.</li>
+        </ol>
+        <p class="mt-2 text-sm"><strong>Efectos:</strong> Retorna el DataSet resultado del SP de consulta general. Destructor libera <code class="bg-slate-100 px-1 rounded">conn</code>.</p>
+      </article>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Capa DAL — Ejemplo 1: <code class="bg-slate-100 px-1 rounded text-sm">mae_usuariosistemaDAL</code> (Patrón C + Patrón B)</h3>
+      <p class="mt-2 text-sm text-slate-600">Este DAL es el más completo del proyecto; ilustra los dos patrones MySQL más usados.</p>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">DataSet usuarioLogin(string usuario, string contraseña)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileDAL/mae_usuariosistemaDAL.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code class="bg-slate-100 px-1 rounded">usuario</code> (des_user), <code class="bg-slate-100 px-1 rounded">contraseña</code> (des_password cifrado).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">DataSet</code> con 0 o 1 fila del usuario autenticado.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo (Patrón C):</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code class="bg-slate-100 px-1 rounded">query = "CALL mae_usuariosistema_select_Login(@usuario, @contraseña)"</code>.</li>
+            <li>Bloque <code class="bg-slate-100 px-1 rounded">using (MySqlConnection ...)</code> + <code class="bg-slate-100 px-1 rounded">using (MySqlCommand ...)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">cmd.Parameters.AddWithValue("@usuario", usuario)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">cmd.Parameters.AddWithValue("@contraseña", contraseña)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">new MySqlDataAdapter(cmd).Fill(ds)</code>.</li>
+            <li>Retorna <code class="bg-slate-100 px-1 rounded">ds</code>. Si excepción: relanza con mensaje descriptivo.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> No modifica estado; solo lectura. La conexión se cierra por <code class="bg-slate-100 px-1 rounded">using</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">DataSet mae_usuariosistema_guardarDAL(mae_usuariosistemaEntity usuario, string sRoles, string sPerfiles, string sEquipos, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> entidad usuario + cadenas de roles/perfiles/equipos (delimitadas) + error refs.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">DataSet</code> con resultado del upsert (normalmente el <code class="bg-slate-100 px-1 rounded">id_usuario</code> generado).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo (Patrón C):</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code class="bg-slate-100 px-1 rounded">query = "CALL mae_usuariosistema_guardar(@id_usuario, @nom_usuario, @des_user, @des_password, @des_correo, @sRoles, @sPerfiles, @sEquipos, @opc_cambioPassword)"</code>.</li>
+            <li>Bloque <code class="bg-slate-100 px-1 rounded">using (MySqlConnection ...)</code> + <code class="bg-slate-100 px-1 rounded">using (MySqlCommand ...)</code> + <code class="bg-slate-100 px-1 rounded">using (MySqlDataAdapter ...)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">AddWithValue</code> para cada uno de los 9 parámetros nombrados.</li>
+            <li><code class="bg-slate-100 px-1 rounded">adap.Fill(ds)</code>.</li>
+            <li>Si excepción: <code class="bg-slate-100 px-1 rounded">_error = ex.Message; _numeroError = 1; return null</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> Inserta o actualiza el usuario en la BD (lógica de upsert en el SP).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">DataSet usuariosFuncionalidades_selectDAL(int? usuario_id, int sistema_id)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">DataSet</code> con las funcionalidades (submenú) del perfil del usuario.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo (Patrón B):</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code class="bg-slate-100 px-1 rounded">query = "CALL mae_usuarioPerfilFuncionalidades_hijos_select(" + usuario_id + "," + sistema_id + ")"</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">MySqlConnection</code> sin <code class="bg-slate-100 px-1 rounded">using</code>; <code class="bg-slate-100 px-1 rounded">databaseConnection.CreateCommand()</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">MySqlDataAdapter.Fill(ds)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">databaseConnection.Close()</code>. Retorna <code class="bg-slate-100 px-1 rounded">ds</code>.</li>
+            <li>Si excepción: <code class="bg-slate-100 px-1 rounded">throw</code> (relanza al BO).</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> Solo lectura.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">int actualizar_passwordDAL(int id_usuario, string password, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">1</code> en éxito, <code class="bg-slate-100 px-1 rounded">0</code> en excepción.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye <code class="bg-slate-100 px-1 rounded">query</code> con <code class="bg-slate-100 px-1 rounded">CALL actualizar_password(...)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">MySqlCommand commandDatabase = new MySqlCommand(query, databaseConnection)</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">commandDatabase.CommandTimeout = 60</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">databaseConnection.Open(); commandDatabase.ExecuteNonQuery(); databaseConnection.Close()</code>.</li>
+            <li>Retorna <code class="bg-slate-100 px-1 rounded">1</code>. Si excepción: <code class="bg-slate-100 px-1 rounded">_error = _ex.Message; _numeroError = 3; return 0</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> Actualiza <code class="bg-slate-100 px-1 rounded">des_password</code> en la BD para el usuario indicado.</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">Resumen de métodos de <code class="bg-slate-100 px-1 rounded">mae_usuariosistemaDAL</code></h4>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">SP invocado</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Patrón</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">usuarioLogin</td><td class="px-4 py-2">CALL mae_usuariosistema_select_Login(@usuario, @contraseña)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">C</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_guardarDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_guardar(@id_usuario, ...)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">C</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_Valida_selectDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_Valida_select(@id_usuario)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">C</td></tr>
+            <tr><td class="px-4 py-2">usuariosFuncionalidades_selectDAL</td><td class="px-4 py-2">CALL mae_usuarioPerfilFuncionalidades_hijos_select(id, sis)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuarioSistemaPerfil_Funcionalidades_selectDAL</td><td class="px-4 py-2">CALL mae_usuarioSistemaPerfil_Funcionalidades_select(id, sis)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">Funcionalidades_hijos_selectDAL</td><td class="px-4 py-2">CALL cat_Funcionalidades_hijos_select()</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_selectGeneralDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_selectGeneral()</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_selectDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_select(id, nom, cli)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_bajaDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_baja(id)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">actualizar_passwordDAL</td><td class="px-4 py-2">CALL actualizar_password(id, pass)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ExecuteNonQuery</td></tr>
+            <tr><td class="px-4 py-2">usuario_por_evento_selectDAL</td><td class="px-4 py-2">CALL usuario_por_evento_select_v1(id_evento)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">usuario_por_promotor_selectDAL</td><td class="px-4 py-2">CALL ctl_perfiles_usuario_promotores_select_v1(id, perfil)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_historico_guardarDAL</td><td class="px-4 py-2">CALL mae_usuariosistema_historico_guardar(id, id_mod, accion)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ExecuteNonQuery</td></tr>
+            <tr><td class="px-4 py-2">mae_usuarioSistemas_selectDAL</td><td class="px-4 py-2">proc.pro_usuarioSistemas_select() (SQL Server)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">Heredado</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistema_select_LoginDAL</td><td class="px-4 py-2">proc.mae_usuariosistema_select_Login(user, pass) (SQL Server)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">Heredado</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa DAL — Ejemplo 2: <code class="bg-slate-100 px-1 rounded text-sm">cat_clientesDAL</code> (Patrón A — MySqlDataReader)</h3>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">List&lt;cat_clientesEntity&gt; cat_clientes_selectDAL(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileDAL/cat_clientesDAL.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;cat_clientesEntity&gt;</code> con todos los clientes activos.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo (Patrón A):</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code class="bg-slate-100 px-1 rounded">query = "CALL cat_clientes_select()"</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">MySqlConnection</code> + <code class="bg-slate-100 px-1 rounded">MySqlCommand</code>; <code class="bg-slate-100 px-1 rounded">commandDatabase.CommandTimeout = 60</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">databaseConnection.Open(); reader = commandDatabase.ExecuteReader()</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">if (reader.HasRows) while (reader.Read())</code>: mapea por posición ordinal: <code class="bg-slate-100 px-1 rounded">[0]</code> → <code class="bg-slate-100 px-1 rounded">id_cliente</code>, <code class="bg-slate-100 px-1 rounded">[1]</code> → <code class="bg-slate-100 px-1 rounded">nom_cliente</code>, <code class="bg-slate-100 px-1 rounded">[2]</code> → <code class="bg-slate-100 px-1 rounded">des_correo</code>, <code class="bg-slate-100 px-1 rounded">[3]</code> → <code class="bg-slate-100 px-1 rounded">des_celular</code>, <code class="bg-slate-100 px-1 rounded">[4]</code> → <code class="bg-slate-100 px-1 rounded">des_direccion</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">databaseConnection.Close(); return _Resultado</code>.</li>
+            <li>Si excepción: <code class="bg-slate-100 px-1 rounded">_error = _ex.Message; _numeroError = 3; return null</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> Solo lectura; destructor libera <code class="bg-slate-100 px-1 rounded">MySqlConnection conn</code> de campo privado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">int cat_clientesAdmin_eliminarDAL(int id_cliente, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">1</code> en éxito, <code class="bg-slate-100 px-1 rounded">0</code> en excepción.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> construye <code class="bg-slate-100 px-1 rounded">CALL cat_clientesAdmin_eliminar(id_cliente, id_usuario)</code>; <code class="bg-slate-100 px-1 rounded">ExecuteNonQuery()</code>; retorna <code class="bg-slate-100 px-1 rounded">1</code>. En catch: <code class="bg-slate-100 px-1 rounded">_error</code>, <code class="bg-slate-100 px-1 rounded">_numeroError = 3</code>, retorna <code class="bg-slate-100 px-1 rounded">0</code>.</p>
+        </article>
+      </div>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">Resumen de métodos de <code class="bg-slate-100 px-1 rounded">cat_clientesDAL</code></h4>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">SP invocado</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Patrón</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">cat_clientes_guardarDAL</td><td class="px-4 py-2">CALL cat_clientes_guardar(nom, correo, cel, dir)</td><td class="px-4 py-2">List&lt;Entity&gt;</td><td class="px-4 py-2">A (Reader)</td></tr>
+            <tr><td class="px-4 py-2">cat_clientes_selectDAL</td><td class="px-4 py-2">CALL cat_clientes_select()</td><td class="px-4 py-2">List&lt;Entity&gt;</td><td class="px-4 py-2">A (Reader)</td></tr>
+            <tr><td class="px-4 py-2">cat_clientesAdmin_guardarDAL</td><td class="px-4 py-2">CALL cat_clientesAdmin_guardar(id, nom, ...)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">A (Reader)</td></tr>
+            <tr><td class="px-4 py-2">cat_clientesAdmin_selectDAL</td><td class="px-4 py-2">CALL cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+            <tr><td class="px-4 py-2">cat_clientesAdmin_eliminarDAL</td><td class="px-4 py-2">CALL cat_clientesAdmin_eliminar(id_cliente, id_usuario)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">ExecuteNonQuery</td></tr>
+            <tr><td class="px-4 py-2">ctl_detalle_ventas_clientes_selectDAL</td><td class="px-4 py-2">CALL ctl_detalle_ventas_clientes_select()</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">B</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa DAL — Ejemplo 3: <code class="bg-slate-100 px-1 rounded text-sm">Mae_ventasDAL</code> (Patrón A con Transacción)</h3>
+
+      <article class="mt-3 bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+        <h4 class="font-mono text-sky-700 font-semibold text-sm">List&lt;Mae_ventasEntity&gt; Mae_ventas_SaveDAL(Mae_ventasEntity ventas, List&lt;ctl_detalle_ventasEntity&gt; detalle, int Id_usuarioRegistro, ref string _error, ref int _numeroError) <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">transacción</span></h4>
+        <p class="mt-2 text-sm"><strong>Archivo:</strong> <code class="bg-slate-100 px-1 rounded">componentes/mobileDAL/Mae_ventasDAL.cs</code></p>
+        <p class="mt-1 text-sm"><strong>Parámetros:</strong> entidad cabecera de venta + lista de líneas de detalle + id del usuario que registra.</p>
+        <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">List&lt;Mae_ventasEntity&gt;</code> con <code class="bg-slate-100 px-1 rounded">Id_venta</code> y <code class="bg-slate-100 px-1 rounded">Des_codigoQR</code> de la venta generada.</p>
+        <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+        <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+          <li>Construye <code class="bg-slate-100 px-1 rounded">query = "CALL mae_ventas_save(id_evento, id_tipoventa, ...)"</code> con 14 argumentos.</li>
+          <li><code class="bg-slate-100 px-1 rounded">databaseConnection.Open()</code>.</li>
+          <li><code class="bg-slate-100 px-1 rounded">myTrans = databaseConnection.BeginTransaction()</code>.</li>
+          <li><code class="bg-slate-100 px-1 rounded">commandDatabase.Transaction = myTrans</code>.</li>
+          <li>Ejecuta el SP de cabecera con <code class="bg-slate-100 px-1 rounded">ExecuteReader()</code>: lee <code class="bg-slate-100 px-1 rounded">Id_venta</code> y <code class="bg-slate-100 px-1 rounded">Des_codigoQR</code>.</li>
+          <li><code class="bg-slate-100 px-1 rounded">reader.Close()</code>.</li>
+          <li>Por cada entidad en <code class="bg-slate-100 px-1 rounded">detalle</code>: ejecuta <code class="bg-slate-100 px-1 rounded">CALL ctl_detalle_ventas_web_save(...)</code> y <code class="bg-slate-100 px-1 rounded">CALL ctl_bloqueos_seccion_update(...)</code>.</li>
+          <li><code class="bg-slate-100 px-1 rounded">myTrans.Commit(); databaseConnection.Close(); return _Resultado</code>.</li>
+          <li>Si excepción: <code class="bg-slate-100 px-1 rounded">myTrans.Rollback(); _error = _ex.Message; _numeroError = 3; return null</code>.</li>
+        </ol>
+        <p class="mt-2 text-sm"><strong>Efectos:</strong> Persiste la venta completa (cabecera + detalle + liberación de bloqueos) en una sola transacción MySQL. El rollback deshace todos los cambios si cualquier SP falla.</p>
+      </article>
+
+      <h4 class="mt-5 text-base font-semibold text-slate-700">Resumen de métodos principales de <code class="bg-slate-100 px-1 rounded">Mae_ventasDAL</code></h4>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">SP principal invocado</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Patrón</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Mae_ventas_guardarDAL</td><td class="px-4 py-2">CALL mae_ventas_guardar(id_evento, id_tipoventa, ...)</td><td class="px-4 py-2">List&lt;Entity&gt;</td><td class="px-4 py-2">A (Reader)</td></tr>
+            <tr><td class="px-4 py-2">Mae_ventas_SaveDAL</td><td class="px-4 py-2">CALL mae_ventas_save(...) + detalle en transacción</td><td class="px-4 py-2">List&lt;Entity&gt;</td><td class="px-4 py-2">A + Transaction</td></tr>
+            <tr><td class="px-4 py-2">GenerarVentasNetpay</td><td class="px-4 py-2">CALL ctl_sessionNetPay_guardar(...) + CALL mae_ventas_web_guardar_NetPay(...)</td><td class="px-4 py-2">int (id_venta)</td><td class="px-4 py-2">A (múltiples CALL)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Cadena de conexión</h3>
+      <p class="mt-2 text-sm text-slate-700">Todos los DAL MySQL obtienen la cadena de conexión a través de:</p>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Entity.Parametros.GetInstance().connectionMySQL</pre>
+      <p class="mt-3 text-sm text-slate-700">Este Singleton se inicializa en <code class="bg-slate-200 px-1 rounded">Global.asax.cs → Application_Start → LlenaConexion()</code>, que lee <code class="bg-slate-200 px-1 rounded">Application["conexiones"]</code> y desencripta la contraseña con <code class="bg-slate-200 px-1 rounded">Encriptador.RijndaelSimple</code>.</p>
+      <p class="mt-2 text-sm text-slate-700">Los DAL heredados usan <code class="bg-slate-200 px-1 rounded">Entity.Parametros.GetInstance().connectionBD</code> (SQL Server) a través de <code class="bg-slate-200 px-1 rounded">FabricaConexiones</code>.</p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Patrones de acceso a datos y cuándo se usa cada uno</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Patrón</th>
+              <th class="px-4 py-2 font-semibold">Mecanismo</th>
+              <th class="px-4 py-2 font-semibold">Retorno típico</th>
+              <th class="px-4 py-2 font-semibold">Ejemplos de DAL</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-semibold">A — MySqlDataReader</td><td class="px-4 py-2"><code>ExecuteReader()</code>, lectura por posición ordinal</td><td class="px-4 py-2"><code>List&lt;XxxEntity&gt;</code> o <code>int</code></td><td class="px-4 py-2"><code>cat_clientesDAL</code>, <code>mae_eventosDAL</code>, <code>cat_recintosDAL</code></td></tr>
+            <tr><td class="px-4 py-2 font-semibold">B — MySqlDataAdapter</td><td class="px-4 py-2"><code>adap.Fill(ds)</code>, sin <code>using</code> en la mayoría</td><td class="px-4 py-2"><code>DataSet</code></td><td class="px-4 py-2"><code>ctl_cortes_cajaDAL</code>, <code>mae_usuariosistemaDAL</code> (parte)</td></tr>
+            <tr><td class="px-4 py-2 font-semibold">C — Parametrizado</td><td class="px-4 py-2"><code>AddWithValue</code> + <code>using</code> completo</td><td class="px-4 py-2"><code>DataSet</code></td><td class="px-4 py-2"><code>mae_usuariosistemaDAL</code> (login, guardar, valida)</td></tr>
+            <tr><td class="px-4 py-2 font-semibold">Heredado — AutoSproc</td><td class="px-4 py-2"><code>SprocFactory</code> + <code>ISprocBase</code> proxy sobre <code>SqlConnection</code></td><td class="px-4 py-2"><code>DataSet</code></td><td class="px-4 py-2"><code>mae_eventosDAL</code> (select legado), <code>cat_recintosDAL</code>, <code>C_consultaDAL</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Stored Procedures representativos</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">DAL que lo invoca</th>
+              <th class="px-4 py-2 font-semibold">Operación</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">CALL mae_usuariosistema_select_Login(@usuario, @contraseña)</td><td class="px-4 py-2">mae_usuariosistemaDAL.usuarioLogin</td><td class="px-4 py-2 font-sans">Valida credenciales de usuario</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_usuariosistema_guardar(@id_usuario, @nom_usuario, ...)</td><td class="px-4 py-2">mae_usuariosistemaDAL.mae_usuariosistema_guardarDAL</td><td class="px-4 py-2 font-sans">Alta/edición de usuario del sistema</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_usuariosistema_Valida_select(@id_usuario)</td><td class="px-4 py-2">mae_usuariosistemaDAL.mae_usuariosistema_Valida_selectDAL</td><td class="px-4 py-2 font-sans">Valida existencia de usuario</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_usuariosistema_baja(id_usuario)</td><td class="px-4 py-2">mae_usuariosistemaDAL.mae_usuariosistema_bajaDAL</td><td class="px-4 py-2 font-sans">Baja lógica de usuario</td></tr>
+            <tr><td class="px-4 py-2">CALL actualizar_password(id_usuario, password)</td><td class="px-4 py-2">mae_usuariosistemaDAL.actualizar_passwordDAL</td><td class="px-4 py-2 font-sans">Cambia contraseña de usuario</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_usuarioSistemaPerfil_Funcionalidades_select(id, sis)</td><td class="px-4 py-2">mae_usuariosistemaDAL.mae_usuarioSistemaPerfil_Funcionalidades_selectDAL</td><td class="px-4 py-2 font-sans">Funcionalidades de menú principal</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_usuarioPerfilFuncionalidades_hijos_select(id, sis)</td><td class="px-4 py-2">mae_usuariosistemaDAL.usuariosFuncionalidades_selectDAL</td><td class="px-4 py-2 font-sans">Funcionalidades de submenú</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_usuariosistema_historico_guardar(id, id_mod, accion)</td><td class="px-4 py-2">mae_usuariosistemaDAL.mae_usuariosistema_historico_guardarDAL</td><td class="px-4 py-2 font-sans">Registra historial de cambios</td></tr>
+            <tr><td class="px-4 py-2">CALL cat_clientes_select()</td><td class="px-4 py-2">cat_clientesDAL.cat_clientes_selectDAL</td><td class="px-4 py-2 font-sans">Lista todos los clientes</td></tr>
+            <tr><td class="px-4 py-2">CALL cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)</td><td class="px-4 py-2">cat_clientesDAL.cat_clientesAdmin_selectDAL</td><td class="px-4 py-2 font-sans">Clientes filtrados por contexto</td></tr>
+            <tr><td class="px-4 py-2">CALL cat_clientesAdmin_eliminar(id_cliente, id_usuario)</td><td class="px-4 py-2">cat_clientesDAL.cat_clientesAdmin_eliminarDAL</td><td class="px-4 py-2 font-sans">Elimina cliente</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_ventas_guardar(id_evento, id_tipoventa, ...)</td><td class="px-4 py-2">Mae_ventasDAL.Mae_ventas_guardarDAL</td><td class="px-4 py-2 font-sans">Registra venta taquilla</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_ventas_save(...)</td><td class="px-4 py-2">Mae_ventasDAL.Mae_ventas_SaveDAL</td><td class="px-4 py-2 font-sans">Registra venta web (cabecera)</td></tr>
+            <tr><td class="px-4 py-2">CALL ctl_detalle_ventas_web_save(...)</td><td class="px-4 py-2">Mae_ventasDAL.Mae_ventas_SaveDAL</td><td class="px-4 py-2 font-sans">Registra línea de detalle de venta</td></tr>
+            <tr><td class="px-4 py-2">CALL ctl_bloqueos_seccion_update(id_bloqueo, id_usuario)</td><td class="px-4 py-2">Mae_ventasDAL.Mae_ventas_SaveDAL</td><td class="px-4 py-2 font-sans">Libera bloqueo de sección al vender</td></tr>
+            <tr><td class="px-4 py-2">CALL mae_eventos_select(id_sistema, id_evento, nom, id_temporada, ...)</td><td class="px-4 py-2">mae_eventosDAL.mae_eventos_selectDAL</td><td class="px-4 py-2 font-sans">Lista eventos con todos sus atributos</td></tr>
+            <tr><td class="px-4 py-2">CALL cat_recintos_select(id_recinto)</td><td class="px-4 py-2">cat_recintosDAL.cat_recintos_selectDAL</td><td class="px-4 py-2 font-sans">Lista recintos</td></tr>
+            <tr><td class="px-4 py-2">CALL ctl_cortes_caja_select(id_evento, id_usuario, fechaInicio)</td><td class="px-4 py-2">ctl_cortes_cajaDAL.ctl_cortes_caja_selectDAL</td><td class="px-4 py-2 font-sans">Cortes de caja por evento y usuario</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Interfaz <code class="bg-slate-100 px-1 rounded text-sm">ISprocBase</code> (AutoSproc)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">namespace AutoSproc
+{
+    public interface ISprocBase
+    {
+        IDbConnection Connection { get; set; }
+        bool AutoClose { get; set; }
+        IDbTransaction Transaction { get; set; }
+    }
+}</pre>
+      <p class="mt-3 text-sm text-slate-700">
+        Cada DAL heredado declara una interfaz propia que extiende <code class="bg-slate-200 px-1 rounded">ISprocBase</code>, declarando los métodos
+        que corresponden a cada stored procedure. <code class="bg-slate-200 px-1 rounded">SprocFactory.CreateInstance</code> genera en tiempo de ejecución
+        (via <code class="bg-slate-200 px-1 rounded">Reflection.Emit</code>) un proxy concreto que implementa esa interfaz ejecutando el SP de mismo
+        nombre en el proveedor indicado (<code class="bg-slate-200 px-1 rounded">DBProvider.SQLServer</code>).
+      </p>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2">El SP no devuelve filas (Patrón A)</td><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded text-xs">reader.HasRows == false</code>; el método retorna <code class="bg-slate-100 px-1 rounded text-xs">List&lt;Entity&gt;</code> vacía.</td></tr>
+            <tr><td class="px-4 py-2">El SP devuelve una columna <code class="bg-slate-100 px-1 rounded text-xs">"error"</code></td><td class="px-4 py-2">El BO (no el DAL) detecta esta columna con <code class="bg-slate-100 px-1 rounded text-xs">Utilerias_DataSetValido</code>; el DAL devuelve el <code class="bg-slate-100 px-1 rounded text-xs">DataSet</code> tal cual.</td></tr>
+            <tr><td class="px-4 py-2">Excepción de conexión o timeout</td><td class="px-4 py-2">En Patrón A/C: asigna <code class="bg-slate-100 px-1 rounded text-xs">_error = ex.Message</code>, <code class="bg-slate-100 px-1 rounded text-xs">_numeroError = 3</code>, retorna <code class="bg-slate-100 px-1 rounded text-xs">null</code>. En Patrón B (algunos): hace <code class="bg-slate-100 px-1 rounded text-xs">throw</code> propagando al BO.</td></tr>
+            <tr><td class="px-4 py-2">Transacción con detalle vacío</td><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded text-xs">Mae_ventas_SaveDAL</code> hace <code class="bg-slate-100 px-1 rounded text-xs">myTrans.Commit()</code> sin ejecutar el <code class="bg-slate-100 px-1 rounded text-xs">foreach</code> de detalle; la cabecera queda persistida.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded text-xs">id_usuario</code> null en funcionalidades</td><td class="px-4 py-2">Los métodos que reciben <code class="bg-slate-100 px-1 rounded text-xs">int?</code> lo pasan directamente al <code class="bg-slate-100 px-1 rounded text-xs">CALL</code>; MySQL recibe <code class="bg-slate-100 px-1 rounded text-xs">NULL</code> y el SP maneja el caso.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded text-xs">CommandTimeout = 60</code></td><td class="px-4 py-2">Todos los comandos <code class="bg-slate-100 px-1 rounded text-xs">MySqlCommand</code> tienen un timeout de 60 segundos; si el SP excede ese tiempo, se genera una excepción que el DAL captura.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevo DAL para una tabla:</strong> crear <code class="bg-slate-200 px-1 rounded">{prefijo}_{nombre}DAL.cs</code> en <code class="bg-slate-200 px-1 rounded">componentes/mobileDAL/</code>, namespace <code class="bg-slate-200 px-1 rounded">mobileDAL</code>, destructor <code class="bg-slate-200 px-1 rounded">~ClassName()</code> que libera la conexión de campo, y métodos nombrados <code class="bg-slate-200 px-1 rounded">{tabla}_{operacion}DAL(params, ref string _error, ref int _numeroError)</code>.</li>
+        <li><strong>Migrar un DAL del Patrón B al Patrón C:</strong> sustituir la construcción de <code class="bg-slate-200 px-1 rounded">query</code> por cadena con <code class="bg-slate-200 px-1 rounded">@parametros</code> y agregar <code class="bg-slate-200 px-1 rounded">cmd.Parameters.AddWithValue(...)</code> para cada argumento; envolver la conexión y el comando en bloques <code class="bg-slate-200 px-1 rounded">using</code> para garantizar Dispose.</li>
+        <li><strong>Soporte a un nuevo motor de BD:</strong> la interfaz <code class="bg-slate-200 px-1 rounded">ISprocBase</code> y <code class="bg-slate-200 px-1 rounded">SprocFactory</code> aceptan <code class="bg-slate-200 px-1 rounded">DBProvider.OleDb</code> además de <code class="bg-slate-200 px-1 rounded">SQLServer</code>; un nuevo <code class="bg-slate-200 px-1 rounded">DBProvider</code> puede registrarse extendiendo el enum en <code class="bg-slate-200 px-1 rounded">AutoSproc</code>.</li>
+        <li><strong>Transacciones multi-SP:</strong> el patrón de <code class="bg-slate-200 px-1 rounded">Mae_ventas_SaveDAL</code> (abrir conexión, <code class="bg-slate-200 px-1 rounded">BeginTransaction</code>, ejecutar múltiples <code class="bg-slate-200 px-1 rounded">CALL</code>, <code class="bg-slate-200 px-1 rounded">Commit/Rollback</code>) es reproducible en cualquier DAL que requiera atomicidad entre varios stored procedures.</li>
+        <li><strong>Ajuste de timeout:</strong> <code class="bg-slate-200 px-1 rounded">CommandTimeout = 60</code> está fijo en cada método; puede centralizarse en una constante de clase o en un parámetro de configuración leído desde <code class="bg-slate-200 px-1 rounded">Web.config → appSettings</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Capa de Acceso a Datos (mobileDAL) — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

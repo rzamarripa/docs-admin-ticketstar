@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Capa de Negocio y Facade (mobileBO) · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Capa de Negocio y Facade (mobileBO)</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Capa de negocio del sistema admin_ticketstar (boletera TicketStar): la clase <code class="bg-white/10 px-1 rounded">Facade</code>
+        como punto de entrada único, el patrón BO (Business Object), el módulo de utilerías y el
+        submódulo de consultas generales. Audiencia: desarrolladores de mantenimiento.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">iTextSharp · ClosedXML · Twilio</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 font-semibold text-slate-500">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        La capa <code class="bg-slate-200 px-1 rounded">mobileBO</code> es la <strong>capa de negocio</strong> del sistema.
+        Concentra toda la lógica de orquestación entre la interfaz de usuario y la base de datos MySQL, con tres
+        responsabilidades principales:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Exponer <strong>un único punto de entrada público</strong> (<code class="bg-slate-200 px-1 rounded">Facade</code>) para que la capa UI y los webhooks puedan invocar operaciones sin conocer los detalles internos.</li>
+        <li>Aplicar <strong>reglas de negocio</strong>: validar resultados del DAL, proyectar <code class="bg-slate-200 px-1 rounded">DataSet</code> a listas de entidades tipadas, coordinar operaciones de múltiples DAL (p. ej. guardar venta, generar PDF, enviar boleto por correo y/o WhatsApp).</li>
+        <li>Proveer <strong>utilerías transversales</strong>: generación de QR, exportación a Excel, validación de formato de correo electrónico y verificación de <code class="bg-slate-200 px-1 rounded">DataSet</code>.</li>
+      </ol>
+      <p class="mt-4 text-slate-700">Las clases BO son <code class="bg-slate-200 px-1 rounded">internal</code>; la capa UI únicamente instancia <code class="bg-slate-200 px-1 rounded">mobileBO.Facade</code>.</p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada pública)</td><td class="px-4 py-2 font-sans">Punto de entrada único (~1 697 líneas). Delega cada operación al BO correspondiente. Organizado en regiones por dominio de negocio.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Utilerias.cs</td><td class="px-4 py-2">BO (utilería interna)</td><td class="px-4 py-2 font-sans">Helpers transversales: QR, exportación Excel, validación DataSet/correo, mensajes JS.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/consultas/C_consultaBO.cs</td><td class="px-4 py-2">BO (consulta genérica)</td><td class="px-4 py-2 font-sans">Único método <code>consultaBO</code>; ejemplo canónico del patrón BO con DataSet y LINQ.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_usuariosistemaBO.cs</td><td class="px-4 py-2">BO — Usuarios</td><td class="px-4 py-2 font-sans">Login, cambio de contraseña, permisos, alta de usuario con correo.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Mae_ventasBO.cs</td><td class="px-4 py-2">BO — Ventas</td><td class="px-4 py-2 font-sans">Flujo completo de venta: guardar, generar QR/PDF, enviar boleto (correo/WhatsApp), cancelar, reportes.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_eventosBO.cs</td><td class="px-4 py-2">BO — Eventos</td><td class="px-4 py-2 font-sans">CRUD de eventos, consultas en línea/taquilla, cálculo de servicio, disponibilidad.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_clientesBO.cs</td><td class="px-4 py-2">BO — Clientes</td><td class="px-4 py-2 font-sans">Guardar, consultar y eliminar clientes/abonados.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_recintosBO.cs</td><td class="px-4 py-2">BO — Recintos</td><td class="px-4 py-2 font-sans">Consultar y guardar recintos.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_secciones_zonasBO.cs</td><td class="px-4 py-2">BO — Zonas/Secciones</td><td class="px-4 py-2 font-sans">Disponibilidad, guardado y consulta de secciones.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_zonas_recintosBO.cs</td><td class="px-4 py-2">BO — Zonas de recinto</td><td class="px-4 py-2 font-sans">CRUD de zonas, agrupaciones.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_tipo_bloqueoBO.cs</td><td class="px-4 py-2">BO — Bloqueos</td><td class="px-4 py-2 font-sans">Tipos de bloqueo, guardar/consultar asientos bloqueados.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_acreditacionesBO.cs</td><td class="px-4 py-2">BO — Acreditaciones</td><td class="px-4 py-2 font-sans">CRUD de acreditaciones y su vinculación con eventos.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_promocionesBO.cs</td><td class="px-4 py-2">BO — Promociones</td><td class="px-4 py-2 font-sans">CRUD de promociones, vinculación por zona/sección.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_descuentosBO.cs</td><td class="px-4 py-2">BO — Descuentos</td><td class="px-4 py-2 font-sans">CRUD de descuentos por evento, zona y sección.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_perfilesBO.cs</td><td class="px-4 py-2">BO — Perfiles</td><td class="px-4 py-2 font-sans">Consultar y guardar perfiles de usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_plantillasBO.cs</td><td class="px-4 py-2">BO — Plantillas de boleto</td><td class="px-4 py-2 font-sans">CRUD de plantillas; campos; tipos de plantilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_usuariosWebBO.cs</td><td class="px-4 py-2">BO — Usuarios Web</td><td class="px-4 py-2 font-sans">Registro, login de app, favoritos, categorías.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/serviceAppBO.cs</td><td class="px-4 py-2">BO — Servicios de app/PDA</td><td class="px-4 py-2 font-sans">Registrar ingresos, validar acceso, captura de accesos en escáner.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_accesosBO.cs</td><td class="px-4 py-2">BO — Accesos</td><td class="px-4 py-2 font-sans">Reportes de acceso por tipo de boleto y promoción.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_patrocinadores BO.cs</td><td class="px-4 py-2">BO — Patrocinadores</td><td class="px-4 py-2 font-sans">Guardar y consultar patrocinadores.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_funciones_eventoBO.cs</td><td class="px-4 py-2">BO — Funciones de evento</td><td class="px-4 py-2 font-sans">Funciones/paquetes/abonos: consulta para taquilla y en línea.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_cortes_cajaBO.cs</td><td class="px-4 py-2">BO — Cortes de caja</td><td class="px-4 py-2 font-sans">Guardar y consultar cortes de caja.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Referencias_NetPayBO.cs</td><td class="px-4 py-2">BO — Pagos NetPay</td><td class="px-4 py-2 font-sans">Consultar referencias de pago NetPay.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Referencias_AplazoBO.cs</td><td class="px-4 py-2">BO — Pagos Aplazo</td><td class="px-4 py-2 font-sans">Consultar referencias de pago Aplazo.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_reportesBO.cs</td><td class="px-4 py-2">BO — Reportes</td><td class="px-4 py-2 font-sans">CRUD de reportes de operación.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_preventa_eventoBO.cs</td><td class="px-4 py-2">BO — Preventas</td><td class="px-4 py-2 font-sans">Guardar y validar preventas por evento.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/configuraciones_appBO.cs</td><td class="px-4 py-2">BO — Configuraciones</td><td class="px-4 py-2 font-sans">Leer configuraciones generales de la app móvil.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Flujo general de una operación de negocio</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Capa UI (code-behind / WebMethod)
+  │  mobileBO.Facade _F = new Facade();
+  │  _F.metodo(params, ref _error, ref _numeroError)
+  ▼
+[Facade] metodoPublico(...)
+  │  new XxxBO().metodoBO(...)        // BO siempre internal
+  ▼
+[BO] metodoBO(...)
+  │  (a) Instancia DAL inline:
+  │      new mobileDAL.XxxDAL().metodoDAL(...)
+  │  (b) Recibe DataSet (patrón B) o List&lt;Entity&gt; (patrón A)
+  │  (c) Valida con Utilerias.Utilerias_DataSetValido(_ds)
+  │  (d) Chequea ausencia de columna "error" en Tables[0]
+  │  (e) Proyecta: _ds.Tables[0].AsEnumerable()
+  │                 .Select(r =&gt; new Entity.XxxEntity {
+  │                     campo = r.Field&lt;T&gt;("col"), ...
+  │                 }).ToList()
+  │  (f) En excepción: _error = ex.Message; _numeroError = 3
+  ▼
+[DAL] metodoDAL(...)
+  │  string query = "CALL sp_nombre(@p1, @p2, ...)";
+  │  MySqlConnection + MySqlCommand / MySqlDataAdapter
+  │  adap.Fill(ds) / reader.Read()
+  │  En excepción: _error = _ex.Message; _numeroError = 3
+  ▼
+[MySQL] CALL sp_nombre(@p1, @p2, ...)
+  │  Retorna result set
+  ▼
+[BO] Devuelve List&lt;Entity&gt; o tipo primitivo a Facade
+  ▼
+[Facade] Retorna el mismo valor a la capa UI
+  ▼
+[UI] Serializa respuesta a JSON (Newtonsoft) / muestra en grilla</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Flujo de venta en taquilla (operación compuesta)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] WebMethod Mae_ventas_guardar_detalle(params)
+  ▼
+[Facade] Mae_ventas_guardar_detalle(params, ref _error, ref _numeroError)
+  ▼
+[Mae_ventasBO] Mae_ventas_guardar_detalleBO(...)
+  │
+  ├─► [DAL] Mae_ventas_guardar_detalleDAL(...)
+  │     CALL mae_ventas_guardar_detalle(@id_evento, @total, ..., @asientos_json)
+  │     Retorna List&lt;Mae_ventasEntity&gt; con id_venta, codigo_qr, etc.
+  │
+  ├─► [Utilerias] Utilerias_generaCodigoQR(datos)
+  │     Gma.QrCodeNet → byte[] QR
+  │
+  ├─► [Mae_ventasBO] generarPDF(numVenta, rutaPDF, ...)
+  │     iTextSharp: abre plantilla, imprime datos del boleto, guarda en disco
+  │
+  └─► [Mae_ventasBO] enviar_Boleto(correo, ...) / enviar_BoletoWhatsapp(...)
+        SmtpClient (AWS SES, TLS, puerto 587) → correo con PDF adjunto
+        Twilio REST API → WhatsApp con imagen del boleto
+  ▼
+[Facade] Retorna List&lt;Mae_ventasEntity&gt;
+  ▼
+[UI] JSON al navegador</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Patrón BO con DataSet (patrón canónico)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[BO] metodoBO(params, ref string _error, ref int _numeroError)
+  │
+  ├─1. DataSet _ds = new mobileDAL.XxxDAL().metodoDAL(params, ref _error, ref _numeroError)
+  │
+  ├─2. if (Utilerias_DataSetValido(_ds))        // DS != null &amp;&amp; Tables&gt;0 &amp;&amp; Rows&gt;0
+  │       if (!_ds.Tables[0].Columns.Contains("error"))
+  │
+  ├─3.   _resultado = _ds.Tables[0].AsEnumerable().Select(r =&gt; new Entity.XxxEntity()
+  │         {
+  │           id_xxx   = r.Field&lt;int&gt;("id_xxx"),
+  │           nom_xxx  = r.Field&lt;string&gt;("nom_xxx"),
+  │           opc_xxx  = r.Field&lt;int&gt;("opc_xxx"),
+  │           ...
+  │         }).ToList()
+  │
+  ├─4. catch (Exception ex)
+  │       _error = ex.Message; _numeroError = 3
+  │
+  └─5. return _resultado   (lista vacía si DS inválido o excepción)</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: todos los métodos de negocio reciben los últimos dos parámetros
+        <code>ref string _error, ref int _numeroError</code>. La Facade es la única clase <code>public</code>;
+        los BO son <code>internal</code>. El código de error <code>3</code> indica excepción técnica capturada.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Clase <code class="font-mono">Facade</code> — organización por regiones</h3>
+      <p class="mt-2 text-sm text-slate-700">
+        <code class="bg-slate-200 px-1 rounded">Facade</code> hereda de <code class="bg-slate-200 px-1 rounded">System.MarshalByRefObject</code>
+        (permite marshaling remoto). Todos sus métodos son <code class="bg-slate-200 px-1 rounded">public</code> y siguen la forma:
+      </p>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">public TipoRetorno nombre(params, ref string _error, ref int _numeroError)
+{
+    return new XxxBO().metodoBO(params, ref _error, ref _numeroError);
+}</pre>
+
+      <p class="mt-3 text-sm font-semibold text-slate-700">Tabla resumen de áreas de Facade</p>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-xs">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Región (#region)</th>
+              <th class="px-4 py-2 font-semibold">BO delegado</th>
+              <th class="px-4 py-2 font-semibold">Métodos representativos</th>
+              <th class="px-4 py-2 font-semibold">Tipo de retorno típico</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-700">
+            <tr>
+              <td class="px-4 py-2 font-semibold">Usuarios</td>
+              <td class="px-4 py-2 font-mono">mae_usuariosistemaBO</td>
+              <td class="px-4 py-2 font-mono">usuarioLogin, mae_usuariosistema_select, mae_usuariosistema_guardar, mae_usuariosistema_baja, actualizar_password, usuarioSistemaPerfil_Funcionalidades_select, usuariosPerfilesFuncionalidades_select, mae_usuariosistema_historico_guardar</td>
+              <td class="px-4 py-2">DataSet, List&lt;mae_usuariosistemaEntity&gt;, List&lt;usuarioPerfilEntityCuston&gt;, int, bool</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Perfiles</td>
+              <td class="px-4 py-2 font-mono">cat_perfilesBO, cat_preguntasFrecuentesBO</td>
+              <td class="px-4 py-2 font-mono">cat_perfiles_select, cat_perfiles_guardar, cat_perfiles_eliminar, ctl_perfil_funcionalidad_select, cat_PreguntasFrecuentes_evento_select</td>
+              <td class="px-4 py-2">List&lt;cat_perfilesEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Roles</td>
+              <td class="px-4 py-2 font-mono">cat_rolesBO</td>
+              <td class="px-4 py-2 font-mono">cat_roles_usuario_select</td>
+              <td class="px-4 py-2">List&lt;cat_roles_usuarioEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Funcionalidades / Plantillas / TipoPlantilla</td>
+              <td class="px-4 py-2 font-mono">cat_FuncionalidadesBO, cat_plantillasBO, cat_tipoPlantillaBO</td>
+              <td class="px-4 py-2 font-mono">cat_funcionalidades_select, cat_plantillas_select, cat_plantillas_guardar, cat_plantillas_eliminar, cat_campos_select, cat_tipoPlantilla_select</td>
+              <td class="px-4 py-2">List&lt;cat_FuncionalidadesEntity&gt;, List&lt;cat_plantillasEntity&gt;, cat_tipoPlantillaEntity, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Clientes</td>
+              <td class="px-4 py-2 font-mono">cat_clientesBO</td>
+              <td class="px-4 py-2 font-mono">cat_clientes_select, cat_clientes_guardar, cat_clientesAdmin_select, cat_clientesAdmin_guardar, cat_clientesAdmin_eliminar</td>
+              <td class="px-4 py-2">List&lt;cat_clientesEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Ventas</td>
+              <td class="px-4 py-2 font-mono">Mae_ventasBO</td>
+              <td class="px-4 py-2 font-mono">Mae_ventas_guardar, Mae_ventas_guardar_detalle, mae_ventas_link_pago_guardar, mae_ventas_select, mae_ventas_select_qr, ventas_cancelar, detalle_ventas_cancelar, enviar_Boleto, enviar_BoletoWhatsapp, ver_Boleto, respuestas_conekta, actualiza_pagos_pendientes, rpt_ordenes, rpt_boletos_por_zona, mae_ventas_con_comision, rpt_corte_evento_zona, rpt_ventas_por_dia</td>
+              <td class="px-4 py-2">List&lt;Mae_ventasEntity&gt;, List&lt;rpt_ventas_selectEntity&gt;, int, string, void</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Equipos</td>
+              <td class="px-4 py-2 font-mono">mae_equiposBO</td>
+              <td class="px-4 py-2 font-mono">mae_equipos_select, set_equipos_guardar, equipos_select_x_dominio, mae_equipos_usuarios_select</td>
+              <td class="px-4 py-2">List&lt;mae_equiposEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Eventos</td>
+              <td class="px-4 py-2 font-mono">mae_eventosBO</td>
+              <td class="px-4 py-2 font-mono">mae_eventos_select, mae_eventosActivos_select, mae_eventos_guardar, mae_eventos_guardar_v2, mae_eventos_eliminar, secciones_zonas_evento_guardar, mae_eventos_funciones_select, rpt_disponibilidadEvento_select, mae_eventos_calcula_servicioBO, guardar_redesSociales</td>
+              <td class="px-4 py-2">List&lt;mae_eventosEntity&gt;, List&lt;rpt_disponibilidadEvento_Entyti&gt;, Double, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Temporadas</td>
+              <td class="px-4 py-2 font-mono">cat_temporadasBO</td>
+              <td class="px-4 py-2 font-mono">cat_temporadas_select, cat_temporadas_guardar</td>
+              <td class="px-4 py-2">List&lt;cat_temporadasEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Recintos</td>
+              <td class="px-4 py-2 font-mono">cat_recintosBO, ctl_secciones_zonasBO, ctl_zonas_recintosBO</td>
+              <td class="px-4 py-2 font-mono">cat_recintos_select, cat_recintos_guardar, secciones_zonas_select, ctl_secciones_zonas_guardar, secciones_ven, zonas_terminadas, ctl_zonas_recintos_guardar, ctl_zonas_recintos_eliminar</td>
+              <td class="px-4 py-2">List&lt;cat_recintosEntity&gt;, List&lt;ctl_secciones_zonasEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Permisos</td>
+              <td class="px-4 py-2 font-mono">ctl_permisosBO, cat_permisosBO</td>
+              <td class="px-4 py-2 font-mono">ctl_permisos_select, ctl_usuario_permisos_select, permisos_funcionalidades_select</td>
+              <td class="px-4 py-2">List&lt;ctl_permisosEntity&gt;, List&lt;cat_permisosEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">usuariosWeb</td>
+              <td class="px-4 py-2 font-mono">cat_usuariosWebBO</td>
+              <td class="px-4 py-2 font-mono">usuarioWeb_guardar, usuarioWeb_select, contraseña_usuarioWeb_select, cat_favoritos_select, cat_favoritos_guardar, cat_categorias_select, login_app</td>
+              <td class="px-4 py-2">List&lt;cat_usuariosWebEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">acreditaciones</td>
+              <td class="px-4 py-2 font-mono">cat_acreditacionesBO</td>
+              <td class="px-4 py-2 font-mono">cat_acreditaciones_select, cat_acreditaciones_guardar, cat_acreditaciones_eliminar, ctl_acreditaciones_evento_guardar</td>
+              <td class="px-4 py-2">List&lt;cat_acreditacionesEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">promociones</td>
+              <td class="px-4 py-2 font-mono">cat_promocionesBO</td>
+              <td class="px-4 py-2 font-mono">cat_promociones_select, cat_promociones_guardar, ctl_promociones_zonas_guardar, ctl_promociones_evento_taquilla, ctl_promociones_evento_enLinea, cat_promociones_eliminar</td>
+              <td class="px-4 py-2">List&lt;cat_promocionesEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">descuentos</td>
+              <td class="px-4 py-2 font-mono">cat_descuentosBO</td>
+              <td class="px-4 py-2 font-mono">cat_descuentos_select, cat_descuentos_guardar, ctl_descuentos_zonas_guardar, cat_descuentos_eliminar, ctl_descuentos_evento_taquilla</td>
+              <td class="px-4 py-2">List&lt;cat_descuentosEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">utilerias</td>
+              <td class="px-4 py-2 font-mono">Utilerias</td>
+              <td class="px-4 py-2 font-mono">Utilerias_generaCodigoQR, Utilerias_DataSetValido, Utilerias_Truncate, Utilerias_EmailValido, Utilerias_ExportExcel, Utilerias_ExportExcel_2, Utilerias_Mensaje, Utilerias_generarStringXml</td>
+              <td class="px-4 py-2">byte[], bool, decimal, string, void</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Bloqueos</td>
+              <td class="px-4 py-2 font-mono">cat_tipo_bloqueoBO</td>
+              <td class="px-4 py-2 font-mono">cat_tipo_bloqueo_select, cat_tipo_bloqueo_guardar, guardar_Asientos_bloqueados, ctl_bloqueos_seccion_select, hist_bloqueos_seccion_select</td>
+              <td class="px-4 py-2">List&lt;cat_tipo_bloqueoEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ctl_funciones_evento</td>
+              <td class="px-4 py-2 font-mono">ctl_funciones_eventoBO</td>
+              <td class="px-4 py-2 font-mono">funciones_evento_select, funciones_evento_enLinea_select, funciones_evento_enTaquilla_select, funciones_evento_guardar, ctl_paquete_evento_select</td>
+              <td class="px-4 py-2">List&lt;ctl_funciones_eventoEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">serviciosapp</td>
+              <td class="px-4 py-2 font-mono">serviceAppBO</td>
+              <td class="px-4 py-2 font-mono">ctl_ingresos_registrar, ctl_validaracceso, capturaAcceso, ctl_consultar_limites, cargar_ventasPDA</td>
+              <td class="px-4 py-2">List&lt;serviciosAppEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Patrocinadores / Pagos</td>
+              <td class="px-4 py-2 font-mono">cat_patrocinadoresBO, Referencias_NetPayBO, Referencias_AplazoBO</td>
+              <td class="px-4 py-2 font-mono">cat_patrocinadores_guardar, cat_patrocinadores_select, Referencias_NetPay_select, Referencias_Aplazo_select</td>
+              <td class="px-4 py-2">List&lt;cat_patrocinadoresEntity&gt;, List&lt;Referencias_NetPay_select_Entity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">accesos</td>
+              <td class="px-4 py-2 font-mono">cat_accesosBO</td>
+              <td class="px-4 py-2 font-mono">acceso_eventos_consultar, rpt_accesos, rpt_accesos_tipoBoleto, rpt_accesos_detallado, rpt_accesos_promocion</td>
+              <td class="px-4 py-2">List&lt;cat_accesosEntity&gt;, List&lt;ctl_detalle_ventasEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">cat_estados</td>
+              <td class="px-4 py-2 font-mono">cat_estadosBO</td>
+              <td class="px-4 py-2 font-mono">cat_estados_select, cat_municipios_select, cat_municipios_guardar, cat_municipios_eliminar</td>
+              <td class="px-4 py-2">List&lt;cat_estadosEntity&gt;, List&lt;cat_municipiosEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ventas_temp</td>
+              <td class="px-4 py-2 font-mono">Mae_ventasBO</td>
+              <td class="px-4 py-2 font-mono">ctl_detalle_ventas_temp_select, ctl_detalle_ventas_temp_guardar</td>
+              <td class="px-4 py-2">List&lt;ctl_detalle_ventasEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ctl_carrusel_eventos</td>
+              <td class="px-4 py-2 font-mono">ctl_carrusel_eventosBO</td>
+              <td class="px-4 py-2 font-mono">ctl_carrusel_eventos_select, ctl_carrusel_eventos_guardar</td>
+              <td class="px-4 py-2">List&lt;ctl_carrusel_eventosEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ctl_anticipos_evento</td>
+              <td class="px-4 py-2 font-mono">ctl_anticipos_eventoBO</td>
+              <td class="px-4 py-2 font-mono">ctl_anticipos_evento_guardar, ctl_anticipos_evento_select</td>
+              <td class="px-4 py-2">int, List&lt;ctl_anticipos_eventoEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ctl_finiquitos_evento</td>
+              <td class="px-4 py-2 font-mono">ctl_finiquitos_eventoBO</td>
+              <td class="px-4 py-2 font-mono">ctl_finiquitos_evento_guardar, ctl_finiquitos_evento_select, finiquito_evento_pagado_guardar</td>
+              <td class="px-4 py-2">int, List&lt;ctl_finiquitos_eventoEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">redes sociales</td>
+              <td class="px-4 py-2 font-mono">cat_redesSocialesBO</td>
+              <td class="px-4 py-2 font-mono">evento_redesSociales_select, evento_redesSociales_guardar</td>
+              <td class="px-4 py-2">List&lt;cat_redesSocialesEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ctl_detalle_ventas_reimpresion</td>
+              <td class="px-4 py-2 font-mono">ctl_detalle_ventas_reimpresionBO</td>
+              <td class="px-4 py-2 font-mono">ctl_detalle_venta_reimpresion_guardar, ctl_detalle_venta_reimpresion_select, mae_reimpresiones_guardar</td>
+              <td class="px-4 py-2">int, List&lt;ctl_detalle_ventas_reimpresionEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">puntos de venta</td>
+              <td class="px-4 py-2 font-mono">cat_puntosventaBO</td>
+              <td class="px-4 py-2 font-mono">cat_puntosventa_select, cat_puntosventa_guardar</td>
+              <td class="px-4 py-2">List&lt;cat_puntosventaEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">configuracionesApp</td>
+              <td class="px-4 py-2 font-mono">configuraciones_appBO</td>
+              <td class="px-4 py-2 font-mono">configuraciones_app</td>
+              <td class="px-4 py-2">List&lt;configuraciones_appEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">cat_motivos</td>
+              <td class="px-4 py-2 font-mono">cat_motivosBO</td>
+              <td class="px-4 py-2 font-mono">cat_motivos_select</td>
+              <td class="px-4 py-2">List&lt;cat_motivosEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">cat_estatusReportes</td>
+              <td class="px-4 py-2 font-mono">cat_estatusResportesBO</td>
+              <td class="px-4 py-2 font-mono">cat_estatusReportes</td>
+              <td class="px-4 py-2">List&lt;cat_estatusReportesEntity&gt;</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">ctl_reportes</td>
+              <td class="px-4 py-2 font-mono">ctl_reportesBO</td>
+              <td class="px-4 py-2 font-mono">ctl_reportes_select, ctl_reportes_guardar</td>
+              <td class="px-4 py-2">List&lt;ctl_reportesEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">Preventa</td>
+              <td class="px-4 py-2 font-mono">cat_tipoPreventaBO, ctl_preventa_eventoBO</td>
+              <td class="px-4 py-2 font-mono">cat_tipoPreventa_select, ctl_preventa_evento_guardar, ctl_preventa_evento_select_validar</td>
+              <td class="px-4 py-2">List&lt;cat_tipoPreventaEntity&gt;, int</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-semibold">PDF</td>
+              <td class="px-4 py-2 font-mono">Mae_ventasBO</td>
+              <td class="px-4 py-2 font-mono">generarPDF</td>
+              <td class="px-4 py-2">void</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="mt-4 text-sm text-slate-700">
+        Además, fuera de cualquier región, <code class="bg-slate-200 px-1 rounded">Facade</code> expone el método de consulta genérica:
+      </p>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">public List&lt;Entity.ClassEntity&gt; consulta(ref string _error, ref int _numeroError)</pre>
+      <p class="mt-2 text-sm text-slate-700">Delega a <code class="bg-slate-200 px-1 rounded">consultas.C_consultaBO().consultaBO(...)</code>.</p>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Métodos clave de Facade — detalle de firma</h3>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">consulta</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public List&lt;Entity.ClassEntity&gt; consulta(ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> lista de <code class="bg-slate-100 px-1 rounded">ClassEntity</code> (campos <code>id:Guid?</code>, <code>nombre:string</code>, <code>apellido:string</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code class="bg-slate-100 px-1 rounded">C_consultaBO.consultaBO</code> que invoca <code class="bg-slate-100 px-1 rounded">C_consultaDAL.consultaDAL</code> y proyecta con LINQ.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">usuarioLogin</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public DataSet usuarioLogin(string usuario, string contraseña)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">DataSet</code> con 0 o 1 fila del usuario.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code class="bg-slate-100 px-1 rounded">mae_usuariosistemaBO.usuarioLogin</code> → DAL → <code class="bg-slate-100 px-1 rounded">CALL mae_usuariosistema_select_Login(@usuario, @contraseña)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_guardar_detalle <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">operación compuesta</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded text-xs">public List&lt;Mae_ventasEntity&gt; Mae_ventas_guardar_detalle(int id_evento, int id_tipoventa, Double total, int num_asientos, int num_enviarBoletos, String des_CorreoEnvio, String des_operacion, String des_boleto, int id_cliente, List&lt;Mae_ventasEntity&gt; arrayAcientos, string nombresBoletos, string correoBoletos, string telefonoBoletos, int id_plantilla, Double servicio, Double total_sin_calculos, String des_evento_id, int Id_usuarioRegistro, int id_usuarioWeb, string nomCliente, string correoCliente, string telefonoCliente, int total_impresion, List&lt;cat_clientesEntity&gt; arrayCliente, int aplicarClienteTodos, string telefonowhatsapp, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> lista de <code class="bg-slate-100 px-1 rounded">Mae_ventasEntity</code> con los boletos generados.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directamente a <code class="bg-slate-100 px-1 rounded">Mae_ventasBO.Mae_ventas_guardar_detalleBO</code>, que invoca el DAL con el array de asientos seleccionados.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Utilerias_generaCodigoQR</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public byte[] Utilerias_generaCodigoQR(string datos)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> imagen JPEG del QR como arreglo de bytes.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> crea <code class="bg-slate-100 px-1 rounded">QrEncoder(ErrorCorrectionLevel.H)</code>, codifica el string, renderiza con <code class="bg-slate-100 px-1 rounded">GraphicsRenderer(FixedModuleSize(5, QuietZoneModules.Two))</code> a <code class="bg-slate-100 px-1 rounded">MemoryStream</code>, retorna <code class="bg-slate-100 px-1 rounded">byte[]</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Utilerias_DataSetValido</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public bool Utilerias_DataSetValido(DataSet DS)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">true</code> si <code class="bg-slate-100 px-1 rounded">DS != null &amp;&amp; DS.Tables.Count &gt; 0 &amp;&amp; DS.Tables[0].Rows.Count &gt; 0</code>.</p>
+          <p class="mt-1 text-sm"><strong>Uso:</strong> gateway canónico de validación antes del mapeo LINQ en todos los BO.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Utilerias_ExportExcel</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public void Utilerias_ExportExcel(Page pPagina, DataSet dataSet)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>. Escribe directamente en <code class="bg-slate-100 px-1 rounded">Response</code> del servidor.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Configura <code class="bg-slate-100 px-1 rounded">Content-Disposition: attachment; filename=Report.xls</code> y <code class="bg-slate-100 px-1 rounded">ContentType=application/vnd.ms-excel</code>.</li>
+            <li>Itera <code class="bg-slate-100 px-1 rounded">DataTable.Columns</code> para escribir encabezados separados por tabulador.</li>
+            <li>Itera <code class="bg-slate-100 px-1 rounded">DataTable.Rows</code> para escribir valores separados por tabulador y filas por nueva línea.</li>
+            <li>Llama <code class="bg-slate-100 px-1 rounded">Response.End()</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Utilerias_ExportExcel_2</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public void Utilerias_ExportExcel_2(Page pPagina, DataSet dataSet, string nombreArchivo)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Crea <code class="bg-slate-100 px-1 rounded">XLWorkbook</code> (ClosedXML).</li>
+            <li>Agrega cada <code class="bg-slate-100 px-1 rounded">DataTable</code> del <code class="bg-slate-100 px-1 rounded">DataSet</code> como hoja de cálculo (<code class="bg-slate-100 px-1 rounded">wb.Worksheets.Add(dt)</code>).</li>
+            <li>Configura <code class="bg-slate-100 px-1 rounded">ContentType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet</code> con nombre de descarga.</li>
+            <li>Escribe el libro en <code class="bg-slate-100 px-1 rounded">MemoryStream</code> y vuelca al <code class="bg-slate-100 px-1 rounded">OutputStream</code>. Llama <code class="bg-slate-100 px-1 rounded">Response.End()</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Utilerias_EmailValido</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public bool Utilerias_EmailValido(string strIn)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">true</code> si el string cumple el patrón RFC de correo electrónico (validación con <code class="bg-slate-100 px-1 rounded">Regex.IsMatch</code>).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Utilerias_Truncate</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded">public decimal Utilerias_Truncate(decimal numero, int digitos)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">decimal</code> truncado a <code>digitos</code> decimales sin redondear.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">stepper = 10^digitos</code>; <code class="bg-slate-100 px-1 rounded">temp = (int)(stepper * numero)</code>; retorna <code class="bg-slate-100 px-1 rounded">temp / stepper</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">generarPDF</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code class="bg-slate-100 px-1 rounded text-xs">public void generarPDF(int numVenta, string rutaPDF, string numTransaccion, string correo, string fechaCompra, string metodoPago, List&lt;ctl_detalle_ventasEntity&gt; _ds, int id_evento, int id_plantilla, string des_boleto, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>. Genera el archivo PDF del boleto en la ruta indicada.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega a <code class="bg-slate-100 px-1 rounded">Mae_ventasBO.generarPDF</code> que usa iTextSharp para construir el PDF con los datos del boleto.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Patrón BO — detalle con ejemplo real</h3>
+      <p class="mt-2 text-sm text-slate-700">El siguiente ejemplo, tomado de <code class="bg-slate-200 px-1 rounded">C_consultaBO.cs</code>, es el esquema canónico que replican todos los BO que retornan listas proyectadas desde <code class="bg-slate-200 px-1 rounded">DataSet</code>:</p>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">// componentes/mobileBO/consultas/C_consultaBO.cs
+internal List&lt;Entity.ClassEntity&gt; consultaBO(ref string _error, ref int _numeroError)
+{
+    List&lt;Entity.ClassEntity&gt; _resultado = new List&lt;Entity.ClassEntity&gt;();
+    Utilerias _U = new Utilerias();
+    DataSet _ds = new DataSet();
+    try
+    {
+        // (1) Llamada al DAL
+        _ds = new mobileDAL.consultas.C_consultaDAL().consultaDAL(ref _error, ref _numeroError);
+
+        // (2) Validación del DataSet
+        if (_U.Utilerias_DataSetValido(_ds))
+        {
+            // (3) Proyección LINQ
+            _resultado = _ds.Tables[0].AsEnumerable().Select(r =&gt; new Entity.ClassEntity()
+            {
+                id       = r.Field&lt;Guid?&gt;("id"),
+                nombre   = r.Field&lt;string&gt;("nombre"),
+                apellido = r.Field&lt;string&gt;("apellido"),
+            }).ToList();
+        }
+    }
+    catch (Exception ex)
+    {
+        // (4) Propagación de error por referencia
+        _error = ex.Message;
+        _numeroError = 3;
+    }
+    return _resultado;  // lista vacía si DataSet inválido
+}</pre>
+
+      <p class="mt-4 text-sm text-slate-700">Un BO más complejo (como <code class="bg-slate-200 px-1 rounded">mae_usuariosistemaBO.usuariosPerfilesFuncionalidades_SelectBO</code>) agrega la verificación de columna <code class="bg-slate-200 px-1 rounded">"error"</code> antes del mapeo:</p>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">if (_F.Utilerias_DataSetValido(_dsresultado))
+{
+    if (!_dsresultado.Tables[0].Columns.Contains("error"))
+    {
+        _lista = _dsresultado.Tables[0].AsEnumerable().Select(r =&gt; new Entity.custom.usuarioPerfilEntityCuston()
+        {
+            id_usuario       = r.Field&lt;int?&gt;("id_usuario"),
+            Funcionalidad_id = r.Field&lt;int&gt;("Funcionalidad_id"),
+            des_UrlLiga      = r.Field&lt;string&gt;("des_UrlLiga"),
+            des_Descripcion  = r.Field&lt;string&gt;("des_Descripcion"),
+            sistema_id       = r.Field&lt;int&gt;("sistema_id"),
+            des_icono        = r.Field&lt;string&gt;("des_icono"),
+            // ...
+        }).ToList();
+    }
+}</pre>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa <code class="font-mono">Utilerias</code> — referencia completa</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">Visibilidad</th>
+              <th class="px-4 py-2 font-semibold">Firma resumida</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Función</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Utilerias_generaCodigoQR</td><td class="px-4 py-2">public (via Facade)</td><td class="px-4 py-2 font-mono">(string datos)</td><td class="px-4 py-2">byte[]</td><td class="px-4 py-2">Genera imagen JPEG de QR nivel H, módulo 5px.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_DataSetValido</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(DataSet DS)</td><td class="px-4 py-2">bool</td><td class="px-4 py-2">Verifica que DS no sea nulo y tenga filas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_Truncate</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(decimal numero, int digitos)</td><td class="px-4 py-2">decimal</td><td class="px-4 py-2">Trunca decimales sin redondear.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_EmailValido</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(string strIn)</td><td class="px-4 py-2">bool</td><td class="px-4 py-2">Valida formato RFC de correo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_CodigoUniqueValido</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(string strIn)</td><td class="px-4 py-2">bool</td><td class="px-4 py-2">Verifica si la cadena es un GUID en formato estándar.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_generarStringXml</td><td class="px-4 py-2">public</td><td class="px-4 py-2 font-mono">(DataSet xml)</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Retorna DataSet.GetXml() o string.Empty si inválido.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_generarDataSet</td><td class="px-4 py-2">public</td><td class="px-4 py-2 font-mono">(string cadena)</td><td class="px-4 py-2">DataSet</td><td class="px-4 py-2">Reconstruye un DataSet desde una cadena XML.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_ExportExcel</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(Page pPagina, DataSet dataSet)</td><td class="px-4 py-2">void</td><td class="px-4 py-2">Descarga XLS separado por tabuladores via Response.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_ExportExcel_2</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(Page pPagina, DataSet dataSet, string nombreArchivo)</td><td class="px-4 py-2">void</td><td class="px-4 py-2">Descarga XLSX real usando ClosedXML.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Utilerias_Mensaje</td><td class="px-4 py-2">internal</td><td class="px-4 py-2 font-mono">(Page pPagina, string sAviso)</td><td class="px-4 py-2">void</td><td class="px-4 py-2">Registra bloque &lt;script&gt;alert(...)&lt;/script&gt; en la página.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">generarCodigoQRServicioProfesional</td><td class="px-4 py-2">public</td><td class="px-4 py-2 font-mono">(ref DataSet DS)</td><td class="px-4 py-2">void</td><td class="px-4 py-2">Genera QR combinando Curp/documentoTramite_id e inyecta los bytes en la columna imagenQR del DS.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidades principales del módulo</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Entidad</th>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Campos clave</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Mae_ventasEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/Mae_ventasEntity.cs</td><td class="px-4 py-2">Id_venta, Id_evento, Num_total, Num_asientos, Des_boleto, Id_tipoventa, Des_qr, Id_plantilla</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventosEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/mae_eventosEntity.cs</td><td class="px-4 py-2">id_evento, nom_evento, fec_evento, id_recinto, id_temporada, id_promotor, opc_activo, url_playlist</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/cat_clientesEntity.cs</td><td class="px-4 py-2">id_cliente, nom_cliente, apellidos_cliente, des_correo, des_celular, des_estado, des_ciudad</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_usuariosistemaEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/mae_usuariosistemaEntity.cs</td><td class="px-4 py-2">id_usuario, nom_usuario, des_user, des_password, des_correo, opc_activo, opc_cambioPassword, id_perfil</td></tr>
+            <tr><td class="px-4 py-2 font-mono">usuarioPerfilEntityCuston</td><td class="px-4 py-2 font-mono">componentes/Entity/custom/</td><td class="px-4 py-2">id_usuario, Funcionalidad_id, des_padre, des_UrlLiga, des_Descripcion, sistema_id, des_icono</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventasEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/ctl_detalle_ventasEntity.cs</td><td class="px-4 py-2">id_detalle_ventas, id_venta, id_zona, id_seccion, des_asiento, des_qr, num_fila, num_columna</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_tipo_bloqueoEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/cat_tipo_bloqueoEntity.cs</td><td class="px-4 py-2">id_tipo_bloqueo, id_zona, id_seccion, id_evento, des_comentario, id_bloqueo_agrupado</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_promocionesEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/cat_promocionesEntity.cs</td><td class="px-4 py-2">id_promocion, nom_promocion, id_evento, id_temporada, valor_descuento, opc_activo</td></tr>
+            <tr><td class="px-4 py-2 font-mono">serviciosAppEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/serviciosAppEntity.cs</td><td class="px-4 py-2">id_evento, des_qr, id_seccion, des_pda, acceso, fec_registro</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ClassEntity</td><td class="px-4 py-2 font-mono">componentes/Entity/ClassEntity.cs</td><td class="px-4 py-2">id:Guid?, nombre:string, apellido:string</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Stored Procedures representativos por dominio</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Dominio</th>
+              <th class="px-4 py-2 font-semibold">CALL</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Usuarios</td><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_select_Login(@usuario, @contraseña)</td><td class="px-4 py-2">Autentica usuario; retorna datos si activo.</td></tr>
+            <tr><td class="px-4 py-2">Usuarios</td><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_guardar(@id_usuario, @nom_usuario, ...)</td><td class="px-4 py-2">Alta o edición de usuario del sistema.</td></tr>
+            <tr><td class="px-4 py-2">Usuarios</td><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_baja(@id_usuario)</td><td class="px-4 py-2">Baja lógica de usuario.</td></tr>
+            <tr><td class="px-4 py-2">Usuarios</td><td class="px-4 py-2 font-mono">CALL mae_usuariosistema_historico_guardar(@id_usuario, @id_modifica, @accion)</td><td class="px-4 py-2">Registra cambio en historial.</td></tr>
+            <tr><td class="px-4 py-2">Ventas</td><td class="px-4 py-2 font-mono">CALL mae_ventas_guardar_detalle(@id_evento, @total, ..., @asientos)</td><td class="px-4 py-2">Registra venta con detalle de asientos.</td></tr>
+            <tr><td class="px-4 py-2">Ventas</td><td class="px-4 py-2 font-mono">CALL mae_ventas_cancelar(@id_venta, @id_usuario, @observacion)</td><td class="px-4 py-2">Cancela una venta.</td></tr>
+            <tr><td class="px-4 py-2">Ventas</td><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_cancelar(@id_detalle, @id_usuario, @obs)</td><td class="px-4 py-2">Cancela un boleto individual.</td></tr>
+            <tr><td class="px-4 py-2">Ventas</td><td class="px-4 py-2 font-mono">CALL mae_ventas_select(@id_evento, @id_usuarioWeb, @fechaInicio, @fechaFin, @id_promotor)</td><td class="px-4 py-2">Consulta ventas por filtros.</td></tr>
+            <tr><td class="px-4 py-2">Ventas</td><td class="px-4 py-2 font-mono">CALL rpt_boletos_por_zona(@id_evento, @id_usuario, @fechaInicio, @fechaFin)</td><td class="px-4 py-2">Reporte de boletos por zona.</td></tr>
+            <tr><td class="px-4 py-2">Ventas</td><td class="px-4 py-2 font-mono">CALL mae_ventas_con_comision(@id_evento, @fechaInicio, @fechaFin, @usuario, @horaI, @horaF)</td><td class="px-4 py-2">Reporte con comisiones.</td></tr>
+            <tr><td class="px-4 py-2">Eventos</td><td class="px-4 py-2 font-mono">CALL mae_eventos_select(@id_sistema, @id_evento, @nom, @id_temp, @id_prom, @id_cat)</td><td class="px-4 py-2">Lista eventos con filtros.</td></tr>
+            <tr><td class="px-4 py-2">Eventos</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar(@id_evento, @nom_evento, ...)</td><td class="px-4 py-2">Crea o edita un evento.</td></tr>
+            <tr><td class="px-4 py-2">Eventos</td><td class="px-4 py-2 font-mono">CALL mae_eventos_eliminar(@id_evento, @opcion, @id_usuario)</td><td class="px-4 py-2">Elimina o desactiva evento.</td></tr>
+            <tr><td class="px-4 py-2">Funciones</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_select(@id_evento)</td><td class="px-4 py-2">Lista funciones del evento.</td></tr>
+            <tr><td class="px-4 py-2">Funciones</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_guardar(@id_evento, ...)</td><td class="px-4 py-2">Crea o edita función.</td></tr>
+            <tr><td class="px-4 py-2">Recintos</td><td class="px-4 py-2 font-mono">CALL cat_recintos_select(@id_recinto)</td><td class="px-4 py-2">Consulta recintos.</td></tr>
+            <tr><td class="px-4 py-2">Secciones</td><td class="px-4 py-2 font-mono">CALL secciones_zonas_evento_select(@id_recinto, @id_evento)</td><td class="px-4 py-2">Secciones disponibles por evento.</td></tr>
+            <tr><td class="px-4 py-2">Bloqueos</td><td class="px-4 py-2 font-mono">CALL guardar_Asientos_bloqueados(@id_evento, ..., @asientos_json, @tipo_bloqueo)</td><td class="px-4 py-2">Registra asientos bloqueados.</td></tr>
+            <tr><td class="px-4 py-2">Bloqueos</td><td class="px-4 py-2 font-mono">CALL ctl_bloqueos_seccion_select(@id_zona, @id_recinto, @id_seccion, @id_evento, @tipo)</td><td class="px-4 py-2">Consulta bloqueos de una sección.</td></tr>
+            <tr><td class="px-4 py-2">Accesos</td><td class="px-4 py-2 font-mono">CALL ctl_acceso_eventos_consultar(@id_evento, @id_tipoAcceso)</td><td class="px-4 py-2">Consulta accesos registrados.</td></tr>
+            <tr><td class="px-4 py-2">Accesos</td><td class="px-4 py-2 font-mono">CALL ctl_ingresos_registrar(@des_qr, @id_seccion, ...)</td><td class="px-4 py-2">Registra ingreso por escáner.</td></tr>
+            <tr><td class="px-4 py-2">Promociones</td><td class="px-4 py-2 font-mono">CALL cat_promociones_select(@id_evento, @id_temporada, @id_promocion)</td><td class="px-4 py-2">Lista promociones.</td></tr>
+            <tr><td class="px-4 py-2">Descuentos</td><td class="px-4 py-2 font-mono">CALL cat_descuentos_select(@id_evento, @id_temporada, @id_descuento)</td><td class="px-4 py-2">Lista descuentos.</td></tr>
+            <tr><td class="px-4 py-2">Perfiles</td><td class="px-4 py-2 font-mono">CALL cat_perfiles_select()</td><td class="px-4 py-2">Lista todos los perfiles.</td></tr>
+            <tr><td class="px-4 py-2">Funcionalidades</td><td class="px-4 py-2 font-mono">CALL mae_usuarioSistemaPerfil_Funcionalidades_select(@id_usuario, @id_sistema)</td><td class="px-4 py-2">Funcionalidades del perfil del usuario (menú principal).</td></tr>
+            <tr><td class="px-4 py-2">Funcionalidades</td><td class="px-4 py-2 font-mono">CALL mae_usuarioPerfilFuncionalidades_hijos_select(@id_usuario, @id_sistema)</td><td class="px-4 py-2">Funcionalidades hijo (submenú).</td></tr>
+            <tr><td class="px-4 py-2">Consulta genérica</td><td class="px-4 py-2 font-mono">CALL consulta()</td><td class="px-4 py-2">Ejecutada por C_consultaDAL; retorna registros de ClassEntity.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Caso</th>
+              <th class="px-4 py-2 font-semibold">Comportamiento</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">DataSet</code> nulo o sin filas devuelto por el DAL</td><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">Utilerias_DataSetValido</code> retorna <code>false</code>; el BO retorna lista vacía (<code>new List&lt;Entity&gt;()</code>). No se lanza excepción.</td></tr>
+            <tr><td class="px-4 py-2">El SP devuelve una fila con columna <code class="bg-slate-100 px-1 rounded">"error"</code></td><td class="px-4 py-2">El BO verifica <code class="bg-slate-100 px-1 rounded">!ds.Tables[0].Columns.Contains("error")</code> antes del mapeo LINQ; si la columna existe, el método retorna lista vacía sin mapear.</td></tr>
+            <tr><td class="px-4 py-2">Excepción en el mapeo LINQ (campo nulo / tipo incompatible)</td><td class="px-4 py-2">El bloque <code class="bg-slate-100 px-1 rounded">catch (Exception ex)</code> asigna <code>_error = ex.Message</code> y <code>_numeroError = 3</code>; retorna lista vacía.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">Utilerias_Truncate</code> con <code>digitos = 0</code></td><td class="px-4 py-2">Trunca a entero; equivalente a <code>Math.Floor</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">Utilerias_EmailValido</code> con cadena vacía</td><td class="px-4 py-2">La expresión regular no hace match; retorna <code>false</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">Utilerias_ExportExcel</code> con <code>DataSet</code> de múltiples tablas</td><td class="px-4 py-2">Solo itera las columnas de todas las tablas para el encabezado, pero escribe las filas únicamente de <code>Tables[0]</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">Utilerias_ExportExcel_2</code> con <code>DataSet</code> de múltiples tablas</td><td class="px-4 py-2">Crea una hoja por cada <code>DataTable</code> en el workbook ClosedXML.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">generarCodigoQRServicioProfesional</code> con DS nulo</td><td class="px-4 py-2">La verificación inicial <code>DS != null &amp;&amp; ...</code> previene la ejecución; el DS permanece sin modificar.</td></tr>
+            <tr><td class="px-4 py-2"><code class="bg-slate-100 px-1 rounded">ctl_preventa_evento_select_validar</code> — clave inválida</td><td class="px-4 py-2">El SP retorna 0; el BO propaga ese valor a la Facade y la UI rechaza la preventa.</td></tr>
+            <tr><td class="px-4 py-2">Venta con <code class="bg-slate-100 px-1 rounded">telefonowhatsapp</code> vacío</td><td class="px-4 py-2"><code>Mae_ventasBO.Mae_ventas_guardar_detalleBO</code> lo pasa al DAL; el BO de envío de WhatsApp no se invoca si el número está vacío (el control lo realiza la UI antes de llamar a Facade).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevo dominio de negocio:</strong> crear el trío <code class="bg-slate-200 px-1 rounded">Entity/DAL/BO</code> siguiendo el patrón de prefijos (<code class="bg-slate-200 px-1 rounded">cat_</code>, <code class="bg-slate-200 px-1 rounded">ctl_</code>, <code class="bg-slate-200 px-1 rounded">mae_</code>, <code class="bg-slate-200 px-1 rounded">rpt_</code>) y agregar en <code class="bg-slate-200 px-1 rounded">Facade.cs</code> un nuevo <code class="bg-slate-200 px-1 rounded">#region</code> con los métodos públicos que deleguen al nuevo BO.</li>
+        <li><strong>Nueva utilería transversal:</strong> agregar el método en <code class="bg-slate-200 px-1 rounded">Utilerias.cs</code> (namespace <code class="bg-slate-200 px-1 rounded">mobileBO</code>, clase <code class="bg-slate-200 px-1 rounded">internal</code>) y exponer su wrapper <code>public</code> en la región <code class="bg-slate-200 px-1 rounded">utilerias</code> de Facade si la capa UI requiere acceso directo.</li>
+        <li><strong>Nuevo reporte:</strong> seguir el patrón de <code class="bg-slate-200 px-1 rounded">rpt_</code> en la entidad, crear el SP y el método BO correspondiente; exposición via Facade siguiendo la convención <code class="bg-slate-200 px-1 rounded">rpt_{nombre}_{operacion}(params, ref _error, ref _numeroError)</code>.</li>
+        <li><strong>Nuevo canal de entrega de boleto:</strong> <code class="bg-slate-200 px-1 rounded">Mae_ventasBO</code> concentra <code class="bg-slate-200 px-1 rounded">enviar_Boleto</code> (correo) y <code class="bg-slate-200 px-1 rounded">enviar_BoletoWhatsapp</code> (Twilio). Un nuevo canal (p. ej. SMS) se agrega como método interno en <code class="bg-slate-200 px-1 rounded">Mae_ventasBO</code> y se expone en Facade.</li>
+        <li><strong>Integración de nuevo procesador de pago:</strong> los BO <code class="bg-slate-200 px-1 rounded">Referencias_NetPayBO</code> y <code class="bg-slate-200 px-1 rounded">Referencias_AplazoBO</code> son el patrón a replicar para un nuevo procesador; requieren su propio DAL y un nuevo método en la región de Patrocinadores/Pagos de Facade.</li>
+        <li><strong>Consulta genérica <code class="bg-slate-200 px-1 rounded">C_consultaBO</code>:</strong> el submódulo <code class="bg-slate-200 px-1 rounded">consultas/</code> permite agregar nuevas consultas ad-hoc sin contaminar los BO de dominio; cada nueva consulta sigue el mismo patrón de <code class="bg-slate-200 px-1 rounded">C_consultaBO</code> con su <code class="bg-slate-200 px-1 rounded">ClassEntity</code> o una entidad dedicada.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Capa de Negocio y Facade (mobileBO) — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

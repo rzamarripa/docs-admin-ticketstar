@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico · admin_ticketstar (Boletera TicketStar)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style> html { scroll-behavior: smooth; } </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Hero -->
+  <header class="bg-gradient-to-br from-slate-900 via-slate-800 to-sky-900 text-white">
+    <div class="max-w-6xl mx-auto px-6 py-14">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl md:text-5xl font-bold mt-2">Boletera TicketStar — Panel de Administración</h1>
+      <p class="mt-4 text-slate-300 max-w-3xl text-lg">
+        Documentación técnica por módulo del sistema <code class="bg-white/10 px-1.5 py-0.5 rounded">admin_ticketstar</code>.
+        Aplicación ASP.NET WebForms (.NET 4.7.2), arquitectura en 3 capas (Entity · DAL · BO + Facade) sobre MySQL con stored procedures.
+      </p>
+      <div class="mt-6 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">20 módulos documentados</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Nivel función</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">HTML + Word</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">2026-06-09</span>
+      </div>
+      <div class="mt-6"><a href="Manual-Tecnico-TicketStar-COMPLETO.pdf" class="inline-flex items-center gap-2 bg-sky-500 hover:bg-sky-400 text-white font-semibold px-5 py-2.5 rounded-lg shadow">â¬ Descargar PDF completo (392 pÃ¡gs)</a></div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="#cuentas" class="hover:text-sky-600">Cuentas</a>
+      <a href="#eventos" class="hover:text-sky-600">Eventos</a>
+      <a href="#ventas" class="hover:text-sky-600">Taquilla y ventas</a>
+      <a href="#soporte" class="hover:text-sky-600">Cartera y soporte</a>
+      <a href="#reportes" class="hover:text-sky-600">Reportes</a>
+      <a href="#integraciones" class="hover:text-sky-600">Integraciones</a>
+      <a href="#capas" class="hover:text-sky-600">Capas transversales</a>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-6 py-12 space-y-14">
+
+    <!-- Cuentas -->
+    <section id="cuentas">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Autenticación y cuentas</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- card -->
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Autenticación / Login</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Login (Membership/Forms Auth + providers), permisos en sesión, cambio de contraseña y alta de usuarios.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Autenticacion.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Autenticacion.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Usuarios, Perfiles y Promotores</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">ABM de usuarios, perfiles con funcionalidades/permisos granulares y catálogo de promotores.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="UsuariosYPerfiles.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/UsuariosYPerfiles.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Eventos -->
+    <section id="eventos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Eventos y configuración</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Gestión de Eventos</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Ciclo de vida del evento: alta/edición, canales de venta, funciones, zonas, imágenes, métodos de pago y plantillas.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Eventos.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Eventos.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Recintos y Secciones</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Catálogo de recintos, zonas y secciones/asientos: wizard, carga SVG, aforo y límites de compra.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="RecintosYSecciones.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/RecintosYSecciones.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Plantillas de Boleto</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Plantillas de impresión (ZPL/PDF): posicionamiento de campos, imágenes y asignación de perfiles.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Plantillas.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Plantillas.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Catálogos</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Seis catálogos maestros: ciudades, puntos de venta, descuentos, patrocinadores, FAQ y promociones.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Catalogos.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Catalogos.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Ventas -->
+    <section id="ventas">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Taquilla y ventas</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Taquilla (Venta Presencial)</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Venta presencial: mapa SVG, reserva temporal, confirmación, PDF+QR y entrega por correo/WhatsApp.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Taquilla.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Taquilla.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Núcleo de Ventas (Mae_ventas)</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Guardado de venta/detalle, generación de boleto (QR + PDF iTextSharp) y envío por correo/WhatsApp.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="VentasCore.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/VentasCore.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Pagos en Línea</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Orquestación de sesiones/órdenes: NetPay, Conekta y Aplazo; reserva de asientos y conciliación.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="PagosEnLinea.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/PagosEnLinea.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Consultas de Operación</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Consulta/gestión de ventas y transacciones (NetPay/Aplazo/LinkPago) y monitor de transacciones en proceso.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="ConsultasDeOperacion.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/ConsultasDeOperacion.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Bloqueos de Asientos</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Bloqueo/desbloqueo temporal de asientos por sección, historial y reporte de bloqueos.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Bloqueos.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Bloqueos.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Entrega de Boletos</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Reenvío de boletos por correo/WhatsApp, impresión de talón y páginas auxiliares de envío.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="EntregaDeBoletos.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/EntregaDeBoletos.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Soporte -->
+    <section id="soporte">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Acreditación, cartera y soporte</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Acreditación</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Credenciales de acceso especial: wizard con QR, consulta por evento, vinculación a promotor y exportación.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Acreditacion.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Acreditacion.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Cartera y Cuentas por Cobrar</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Clientes, empresas, cuentas por cobrar por promotor, y anticipos/finiquitos por evento.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Cartera.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Cartera.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Mesa de Ayuda</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Mesa de ayuda / contacto: motivos, registro de solicitudes y notificación (UltraMsg).</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="MesaAyuda.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/MesaAyuda.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Reportes -->
+    <section id="reportes">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Reportes</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Reportes (Crystal / PDF / Excel)</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Patrón común de reportes y catálogo de los ~20 reportes con su .rpt y consulta asociada.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="Reportes.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/Reportes.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Integraciones -->
+    <section id="integraciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Integraciones</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Webhooks de Pago</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Controllers de webhook2 (NetPay, Conekta, Aplazo, Kueski): recepción, persistencia y cierre de venta vía Facade.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="WebhooksDePago.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/WebhooksDePago.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Capas -->
+    <section id="capas">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">Capas transversales</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Capa Entity</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Abstracciones base (IEntityBase, ICollectionBase), POCOs [Serializable][DataContract] y entidades custom.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="CapaEntity.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/CapaEntity.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Capa de Acceso a Datos</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Patrón DAL (MySqlConnection + CALL sp), FabricaConexiones, AutoSproc y consulta genérica.</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="CapaAccesoDatos.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/CapaAccesoDatos.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+        <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col">
+          <h3 class="font-semibold text-slate-900">Capa de Negocio y Facade</h3>
+          <p class="mt-2 text-sm text-slate-600 flex-1">Facade (entrada única), patrón BO con ref _error/_numeroError y utilerías (QR/Excel).</p>
+          <div class="mt-4 flex gap-2 text-sm">
+            <a href="CapaNegocioFacade.html" class="bg-sky-600 text-white px-3 py-1.5 rounded-lg hover:bg-sky-700">Ver HTML</a>
+            <a href="words/CapaNegocioFacade.docx" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200">Word</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-6xl mx-auto px-6 py-8">
+      <p>Manual Técnico · admin_ticketstar (Boletera TicketStar) — 20 módulos · HTML + Word · 2026-06-09</p>
+      <p class="mt-1 text-slate-500">Generado con documentación a nivel función por módulo.</p>
+    </div>
+  </footer>
+
+</body>
+</html>

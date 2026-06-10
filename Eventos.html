@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Gestión de Eventos · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Gestión de Eventos</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Ciclo completo de vida de un evento en el panel de administración TicketStar:
+        consulta, alta, edición, configuración de canales de venta (taquilla, línea, preventa),
+        funciones (fechas), zonas/secciones, imágenes, redes sociales, métodos de pago,
+        plantillas de boleto y carrusel de destacados.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite crear y mantener los <strong>eventos</strong> que el sistema TicketStar comercializa.
+        Un evento agrupa:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Datos generales</strong> — nombre, fecha, recinto, temporada, tipo, canal de venta.</li>
+        <li><strong>Canales de venta</strong> — taquilla, en línea y preventa, cada uno con ventanas de tiempo independientes.</li>
+        <li><strong>Imágenes</strong> — cuatro formatos: taquilla, escritorio, móvil y correo.</li>
+        <li><strong>Redes sociales</strong> — URLs asociadas al evento.</li>
+        <li><strong>Métodos de pago y comisiones</strong> — efectivo, tarjeta, OXXO, SPEI, MSI.</li>
+        <li><strong>Plantillas de boleto</strong> — asignación de plantillas por ventana temporal.</li>
+        <li><strong>Funciones</strong> — eventos-hijo que representan distintas fechas/funciones del mismo título.</li>
+        <li><strong>Zonas y secciones</strong> — disponibilidad de asientos por zona del recinto.</li>
+        <li><strong>Carrusel de destacados</strong> — administración de la imagen destacada del evento.</li>
+        <li><strong>Preventa por correo</strong> — acceso restringido por lista de correos.</li>
+      </ol>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Proyecto/Principal/Eventos/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Markup de la pantalla de gestión de eventos.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Eventos/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans">Page_Load + 25 [WebMethod] estáticos para todas las operaciones AJAX.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Eventos/js/vista.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Lógica de presentación principal (versión base).</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Eventos/js/vista1.js a vista2.15.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Versiones sucesivas de la lógica de presentación.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/mae_eventosEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO del evento; ~60 propiedades con [DataMember].</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/custom/mae_eventosEntityInterface.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">Interface de respuesta AJAX: datos, error, numeroError.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_temporadasEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de temporada: id_temporada, nom_temporada, fec_registro, opc_activo.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/custom/cat_temporadasEntityInterface.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">Interface de respuesta AJAX para temporadas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/ctl_funciones_eventoEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de función (fecha hijo de un evento padre).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/custom/ctl_funciones_eventoEntityInterface.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">Interface de respuesta AJAX para funciones.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_tipoVentaEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO catálogo tipo de venta: id_tipoventa, des_tipoVenta, id_venta.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_eventosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de negocio de eventos; orquesta DAL.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_temporadasBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de negocio de temporadas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_funciones_eventoBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de negocio de funciones (fechas hijo).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2 font-sans">Punto de entrada público; expone todos los métodos del módulo.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/mae_eventosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a MySQL para eventos (3 419 líneas; 30+ métodos).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_temporadasDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a MySQL para temporadas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_funciones_eventoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a MySQL para funciones de evento.</td></tr>
+            <tr><td class="px-4 py-2">Script/mae_eventos.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">DDL de referencia: mae_eventos, cat_temporadas, tablas de control.</td></tr>
+            <tr><td class="px-4 py-2">Script/mae_eventos_guardar.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP mae_eventos_guardar.</td></tr>
+            <tr><td class="px-4 py-2">Script/mae_eventos_select.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP mae_eventos_select.</td></tr>
+            <tr><td class="px-4 py-2">Script/mae_eventos_preventa_guardar.sql</td><td class="px-4 py-2">SQL</td><td class="px-4 py-2 font-sans">Script de referencia del SP mae_eventos_preventa_guardar.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Consulta de eventos activos</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS AJAX)
+  │  PageMethod mae_eventos_select(id_usuariosistema, id_evento, nomEvento, id_temporada, id_promotor)
+  ▼
+[UI WebMethod] vista.mae_eventos_select
+  │  crea Facade; llama Facade.mae_eventosActivos_select(...)
+  ▼
+[Facade] mae_eventosActivos_select
+  │  delega a mae_eventosBO.mae_eventosActivos_selectBO(...)
+  ▼
+[BO] mae_eventosActivos_selectBO
+  │  instancia new mae_eventosDAL().mae_eventosActivos_selectDAL(...)
+  ▼
+[DAL] mae_eventosActivos_selectDAL
+  │  CALL mae_eventosActivos_select(id_sistema, id_evento, nomEvento, id_temporada, id_promotor, id_categoria)
+  │  MySqlDataReader fila a fila → List&lt;mae_eventosEntity&gt; (70 columnas)
+  ▼
+[Respuesta] mae_eventosEntityInterface { datos, error, numeroError }</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Guardar evento (alta o edición — versión clásica)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  PageMethod eventos_guardar(idEvento, nomEvento, fechaEvento, flags, ...)
+  ▼
+[UI WebMethod] vista.eventos_guardar
+  │  ParseExact fechas (dd/MM/yyyy H:mm)
+  │  construye mae_eventosEntity con todos los campos
+  │  lee id_usuario de Session["datosUsuario"]
+  │  llama Facade.mae_eventos_guardar(evento, id_usuario, ...)
+  ▼
+[Facade] mae_eventos_guardar
+  │  delega a mae_eventosBO.mae_eventos_guardarBO(...)
+  ▼
+[BO] mae_eventos_guardarBO
+  │  llama mae_eventosDAL.mae_eventos_guardarDAL(evento, id_usuario, ...)
+  ▼
+[DAL] mae_eventos_guardarDAL
+  │  CALL mae_eventos_guardar(@id_evento, @nom_evento, @fecha_evento, ...)
+  │  si id_evento=0 → INSERT; si &gt;0 → UPDATE
+  │  retorna id_evento asignado como List&lt;mae_eventosEntity&gt;
+  ▼
+[Respuesta] mae_eventosEntityInterface { datos:[{id_evento}], error, numeroError }</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Guardar evento v2 (transaccional — con métodos de pago, redes, plantillas)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  PageMethod eventos_guardar_v2(idEvento, array_general, array_imagenes,
+  │                                 array_resdes, array_metodo, array_Plantillas, ...)
+  ▼
+[UI WebMethod] vista.eventos_guardar_v2
+  │  lee usuario de Session
+  │  llama Facade.mae_eventos_guardar_v2(...)
+  │  si opc_preventa==1 → Facade.ctl_preventa_evento_guardar(lis_coreos, ...)
+  │  si opc_preventa!=1 → elimina preventa (opc_activo=0)
+  ▼
+[Facade → BO → DAL] mae_eventos_guardar_v2DAL
+  │  inicia MySqlTransaction
+  │  CALL mae_eventos_guardar_v2(@idEvento, @nom_evento, ...)   → id_evento
+  │  foreach método de pago  → CALL ctl_metodosPago_evento_guardar(...)
+  │  foreach red social       → CALL ctl_evento_redesSociales_guardar(...)
+  │  foreach plantilla        → CALL ctl_evento_plantillas_guardar(...)
+  │  myTrans.Commit()
+  ▼
+[Respuesta] mae_eventosEntityInterface</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Guardar en secciones parciales (flujo modular)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  Llamadas separadas a:
+  │    PageMethod mae_eventos_guardar_generales(evento, lis_coreos)
+  │    PageMethod mae_eventos_guardar_imagenes(evento)
+  │    PageMethod mae_eventos_guardar_plantillas(id_evento, fec_inicio, fec_fin, array_Plantillas)
+  │    PageMethod mae_eventos_guardar_metodosPago(evento, array_metodo_llenado)
+  │    PageMethod eventos_guardar_redes(idEvento, array_resdes)
+  ▼
+[Facade → BO → DAL] método específico por sección
+  │  CALL mae_eventos_guardar_generales(@...)
+  │  CALL mae_eventos_guardar_imagenes(@...)
+  │  CALL mae_eventos_guardar_plantillas(@...)
+  │  CALL mae_eventos_guardar_metodosPago(@...)
+  │  CALL guardar_redesSociales(@...)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Guardar zonas y secciones del recinto</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  PageMethod secciones_zonas_evento_guardar(id_evento, sZonas, sNombreZona, ...)
+  ▼
+[UI → Facade → BO → DAL] secciones_zonas_evento_guardarDAL
+  │  CALL secciones_zonas_evento_guardar_v1(@id_evento, @sZonas, ..., @opc_eliminar)
+  │  retorna id_evento</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.6 Guardar función (fecha hijo del evento)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS)
+  │  PageMethod funciones_evento_guardar(funcion, fechaEvento, tipo_evento, ImprecionTiopoBoleto)
+  ▼
+[UI] ParseExact fechaEvento (yyyy/MM/dd H:mm)
+     lee id_usuario de Session
+     Facade.funciones_evento_guardar(funcion, id_usuario, fecEvento, tipo_evento, ImprecionTiopoBoleto, ...)
+  ▼
+[DAL] ctl_funciones_eventoDAL.ctl_funciones_evento_guardarDAL
+  │  CALL ctl_funciones_evento_guardar(...)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.7 Guardar imagen de evento (archivos físicos)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador (JS) base64
+  │  PageMethod eventos_guardarImagen(imageData, rutaImagen)
+  ▼
+[UI WebMethod] vista.eventos_guardarImagen
+  │  construye rutas absolutas: C:/inetpub/sites/deva_ts/, dev_ts/, deva_ts/webhook/, ticketstarApp/
+  │  Convert.FromBase64String(imageData) → byte[]
+  │  FileStream(fileNameWitPath, FileMode.Create) → BinaryWriter.Write(data)
+  │  (4 rutas de destino, las mismas escritas en paralelo)
+  │  retorna rutaImagen (relativa)</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: todos los métodos BO/DAL usan <code class="bg-amber-100 px-1 rounded">ref string _error, ref int _numeroError</code>.
+        La <code class="bg-amber-100 px-1 rounded">Facade</code> es la única superficie <code class="bg-amber-100 px-1 rounded">public</code>; BO y DAL son <code class="bg-amber-100 px-1 rounded">internal</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — <code class="font-mono text-slate-700 text-base">vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> verifica <code class="bg-slate-100 px-1 rounded">Session["datosUsuario"]</code>; si es <code class="bg-slate-100 px-1 rounded">null</code> redirige a login. El bloque <code class="bg-slate-100 px-1 rounded">!IsPostBack</code> está vacío (sin carga inicial de datos).</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> protege la página de acceso sin sesión.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ValidarSesionActiva() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">bool</code> — <code class="bg-slate-100 px-1 rounded">true</code> si la sesión sigue activa.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">HttpContext.Current.Session["datosUsuario"] != null</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select(int id_usuariosistema, int id_evento, string nomEvento, int id_temporada, int id_promotor) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventosActivos_select(...)</code>. Devuelve la lista de eventos activos que coincidan con los filtros. <code class="bg-slate-100 px-1 rounded">0</code> en los parámetros actúa como "sin filtro".</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_funciones_select(int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_funciones_select_Xid(id_evento, ...)</code>. Devuelve el detalle del evento para mostrar como función.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">eventos_guardar(int idEvento, string nomEvento, string fechaEvento, ...) <span class="text-xs text-slate-400">[WebMethod — 39 parámetros]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Parsea las 6 fechas del formulario con <code class="bg-slate-100 px-1 rounded">DateTime.ParseExact(..., "dd/MM/yyyy H:mm", CultureInfo("en-CA"))</code>.</li>
+            <li>Construye <code class="bg-slate-100 px-1 rounded">mae_eventosEntity</code> asignando cada parámetro al campo correspondiente.</li>
+            <li>Lee <code class="bg-slate-100 px-1 rounded">id_usuario</code> de <code class="bg-slate-100 px-1 rounded">Session["datosUsuario"][0].id_usuario</code>.</li>
+            <li>Llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar(evento, id_usuario, ...)</code>.</li>
+            <li>Devuelve <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code> con el <code class="bg-slate-100 px-1 rounded">id_evento</code> resultante.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> inserta o actualiza el evento principal con todos sus metadatos.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">eventos_guardarLista(mae_eventosEntity evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> recibe la entidad ya construida (deserializada desde JSON); llama directamente <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar(evento, id_usuario, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_guardar_generales(mae_eventosEntity evento, List&lt;ctl_preventa_eventoEntity&gt; lis_coreos) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar_generales(evento, id_usuario, ...)</code>.</li>
+            <li>Si <code class="bg-slate-100 px-1 rounded">evento.opc_preventa==1</code> y <code class="bg-slate-100 px-1 rounded">lis_coreos.Count&gt;0</code>: asigna <code class="bg-slate-100 px-1 rounded">id_evento</code>, <code class="bg-slate-100 px-1 rounded">id_tipoPreventa</code>, <code class="bg-slate-100 px-1 rounded">opc_activo=1</code> a cada entidad y llama <code class="bg-slate-100 px-1 rounded">Facade.ctl_preventa_evento_guardar(lis_coreos, ...)</code>.</li>
+            <li>Si <code class="bg-slate-100 px-1 rounded">opc_preventa!=1</code>: crea una entidad con <code class="bg-slate-100 px-1 rounded">opc_activo=0</code> y llama a guardar para deshabilitar la preventa.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_guardar_imagenes(mae_eventosEntity evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar_imagenes(evento, id_usuario, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_guardar_plantillas(int id_evento, string fec_inicio, string fec_fin, List&lt;ctl_eventoPlantillasEntity&gt; array_Plantillas) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> parsea <code class="bg-slate-100 px-1 rounded">fec_inicio</code>/<code class="bg-slate-100 px-1 rounded">fec_fin</code> con <code class="bg-slate-100 px-1 rounded">"yyyy-MM-dd HH:mm"</code> (CultureInfo.InvariantCulture); llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar_plantillas(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_guardar_metodosPago(mae_eventosEntity evento, List&lt;cat_metodosPagoEntity&gt; array_metodo_llenado) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar_metodosPago(evento, id_usuario, array_metodo_llenado, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">eventos_guardar_redes(int idEvento, List&lt;cat_redesSocialesEntity&gt; array_resdes) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code class="bg-slate-100 px-1 rounded">Facade.guardar_redesSociales(idEvento, id_usuario, array_resdes, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">eventos_guardar_v2(int idEvento, mae_eventosEntity array_general, ...) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_guardar_v2(...)</code> — transacción completa en DAL.</li>
+            <li>Gestiona preventa igual que <code class="bg-slate-100 px-1 rounded">mae_eventos_guardar_generales</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> guarda en un solo viaje todos los subgrupos (datos generales, imágenes, redes, métodos de pago, plantillas).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">eventos_guardarImagen(string imageData, string rutaImagen) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">string</code> — <code class="bg-slate-100 px-1 rounded">rutaImagen</code> (relativa).</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Base64 → <code class="bg-slate-100 px-1 rounded">byte[]</code> con <code class="bg-slate-100 px-1 rounded">Convert.FromBase64String</code>.</li>
+            <li>Escribe el archivo en 4 directorios físicos bajo <code class="bg-slate-100 px-1 rounded">C:/inetpub/sites/</code>: <code class="bg-slate-100 px-1 rounded">deva_ts/</code>, <code class="bg-slate-100 px-1 rounded">dev_ts/</code>, <code class="bg-slate-100 px-1 rounded">deva_ts/webhook/</code>, <code class="bg-slate-100 px-1 rounded">ticketstarApp/</code>.</li>
+            <li>Retorna <code class="bg-slate-100 px-1 rounded">rutaImagen</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_eliminar(int id_evento, int opcion) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">int</code> — resultado de la operación.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_eliminar(id_evento, opcion, id_usuario, ...)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> baja lógica o física del evento según el valor de <code class="bg-slate-100 px-1 rounded">opcion</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_por_url_select(string p_des_url) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.mae_eventos_por_url_select_v3(p_des_url, ...)</code>. Si hay resultado, guarda el primer elemento en <code class="bg-slate-100 px-1 rounded">Session["Evento_seleccionado"]</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">temporadas_select(int id_usuariosistema) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">cat_temporadasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.cat_temporadas_select(id_usuariosistema, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">temporadas_guardar(string nom_temporada) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">cat_temporadasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.cat_temporadas_guardar(nom_temporada, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">recintos_select(int id_recinto) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">cat_recintosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.cat_recintos_select_sin_mapa(id_recinto, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">tipoServicio_select() / tipoFecha_select() / tipoEvento_select() / categorias_evento() <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm">Cada uno llama al método correspondiente de <code class="bg-slate-100 px-1 rounded">Facade</code> y devuelve el catálogo respectivo como <code class="bg-slate-100 px-1 rounded">EntityInterface</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">secciones_zonas(int idRecinto, int idEvento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">ctl_secciones_zonasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.secciones_zonas_evento_select(idRecinto, idEvento, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">secciones_zonas_evento_guardar(int id_evento, string sZonas, ...) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">mae_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.secciones_zonas_evento_guardar(id_evento, sZonas, sNombreZona, ..., opc_eliminar, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">funciones_evento_select(int id_evento) / funciones_evento_guardar(...) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><code class="bg-slate-100 px-1 rounded">funciones_evento_select</code> devuelve <code class="bg-slate-100 px-1 rounded">ctl_funciones_eventoEntityInterface</code> vía <code class="bg-slate-100 px-1 rounded">Facade.funciones_evento_select</code>.</p>
+          <p class="mt-1 text-sm"><code class="bg-slate-100 px-1 rounded">funciones_evento_guardar</code>: parsea fecha con <code class="bg-slate-100 px-1 rounded">"yyyy/MM/dd H:mm"</code>, lee sesión y llama <code class="bg-slate-100 px-1 rounded">Facade.funciones_evento_guardar</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">carrusel_eventos_guardar(int id_carrusel_eventos, int id_eventos, string des_descripcion, string des_img, int opc_activo, string imageData, string des_imagenPlantillasBD) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">int</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Si <code class="bg-slate-100 px-1 rounded">imageData == ""</code> usa <code class="bg-slate-100 px-1 rounded">des_imagenPlantillasBD</code> como ruta; de lo contrario construye nombre y ruta relativa <code class="bg-slate-100 px-1 rounded">"imgPatrocinadores/"</code>.</li>
+            <li><code class="bg-slate-100 px-1 rounded">Facade.ctl_carrusel_eventos_guardar(...)</code>.</li>
+            <li>Si <code class="bg-slate-100 px-1 rounded">imageData != ""</code> escribe el archivo en <code class="bg-slate-100 px-1 rounded">path</code> y <code class="bg-slate-100 px-1 rounded">pathWeb</code> con <code class="bg-slate-100 px-1 rounded">FileStream</code>/<code class="bg-slate-100 px-1 rounded">BinaryWriter</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_carrusel_eventos_selectGeneral(int id_carrusel_eventos, int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">ctl_carrusel_eventosEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.ctl_carrusel_eventos_selectGeneral(id_carrusel_eventos, id_evento, ...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ctl_evento_redesSociales_select(int id_evento) <span class="text-xs text-slate-400">[WebMethod]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code class="bg-slate-100 px-1 rounded">cat_redesSocialesEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code class="bg-slate-100 px-1 rounded">Facade.evento_redesSociales_select(id_evento, ...)</code>.</p>
+        </article>
+
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa BO — <code class="font-mono text-slate-700 text-base">mae_eventosBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Delegación a DAL</th><th class="px-4 py-2 font-semibold">Notas</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_selectDAL</td><td class="px-4 py-2">Todos los eventos (activos e inactivos).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventosActivos_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventosActivos_selectDAL</td><td class="px-4 py-2">Solo eventos con opc_activo=1.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_porID_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_porID_selectDAL</td><td class="px-4 py-2">Por ID; usa SP mae_eventos_porID_select_v2.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardarBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_guardarDAL</td><td class="px-4 py-2">Delegación directa sin mapeo adicional.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_v2BO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_guardar_v2DAL</td><td class="px-4 py-2">Transacción completa en DAL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_generalesBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_guardar_generalesDAL</td><td class="px-4 py-2">Solo campos generales.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_imagenesBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_guardar_imagenesDAL</td><td class="px-4 py-2">Solo rutas de imágenes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_plantillasBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_guardar_plantillasDAL</td><td class="px-4 py-2">Asignación de plantillas con ventana de tiempo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_metodosPagoBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_guardar_metodosPagoDAL</td><td class="px-4 py-2">Métodos de pago y comisiones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">guardar_redesSocialesBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.guardar_redesSocialesDAL</td><td class="px-4 py-2">Lista de URLs de redes sociales.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_eliminarBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_eliminarDAL</td><td class="px-4 py-2">Baja lógica/física según opcion.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">secciones_zonas_evento_guardarBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.secciones_zonas_evento_guardarDAL</td><td class="px-4 py-2">Zonas y secciones con parámetros CSV.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_tipoServicio_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.cat_tipoServicio_selectDAL</td><td class="px-4 py-2">DataSet → LINQ → List&lt;cat_tipoServicioEntity&gt;.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_categorias_eventoBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.cat_categorias_eventoDAL</td><td class="px-4 py-2">Catálogo de categorías.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_calcula_servicioBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_calcula_servicioDAL</td><td class="px-4 py-2">Calcula cargo de servicio. Retorna Double.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_disponibilidadEvento_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.rpt_disponibilidadEvento_selectDAl</td><td class="px-4 py-2">Totales por zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">disponibilidad_Evento_selectBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.disponibilidad_Evento_selectDAl</td><td class="px-4 py-2">Detalla SVG, precios, disponibles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_preventa_guardarBO</td><td class="px-4 py-2 font-mono">mae_eventosDAL.mae_eventos_preventa_guardarDAL</td><td class="px-4 py-2">Ruta legado SQL Server. Inserta en ctl_eventos_preventa.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa BO — <code class="font-mono text-slate-700 text-base">cat_temporadasBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Delegación</th><th class="px-4 py-2 font-semibold">Retorno</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_temporadas_selectBO(int id_usuariosistema, ...)</td><td class="px-4 py-2 font-mono">cat_temporadasDAL.cat_temporadas_selectDAL</td><td class="px-4 py-2">List&lt;cat_temporadasEntity&gt; (directo, sin mapeo).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_temporadas_guardarBO(string nom_temporada, ...)</td><td class="px-4 py-2 font-mono">cat_temporadasDAL.cat_temporadas_guardarDAL → DataSet</td><td class="px-4 py-2">LINQ: id_temporada, nom_temporada.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa BO — <code class="font-mono text-slate-700 text-base">ctl_funciones_eventoBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SP utilizado</th><th class="px-4 py-2 font-semibold">Notas</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_selectBO</td><td class="px-4 py-2 font-mono">ctl_funciones_evento_select</td><td class="px-4 py-2">Funciones activas del evento padre.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_selectBO_ventas</td><td class="px-4 py-2 font-mono">ctl_funciones_evento_select_ventas</td><td class="px-4 py-2">Variante para módulo de ventas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_paquete_evento_selectBO</td><td class="px-4 py-2 font-mono">ctl_paquete_evento_select</td><td class="px-4 py-2">Paquetes/abonos del evento. Incluye id_tipoEvento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_enLinea_selectBO</td><td class="px-4 py-2 font-mono">ctl_funciones_evento_enLinea_select</td><td class="px-4 py-2">Solo funciones habilitadas para en línea. Incluye fec_finVentaLinea.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_enLinea_select_v3BO</td><td class="px-4 py-2 font-mono">ctl_funciones_evento_enLinea_select_v3</td><td class="px-4 py-2">Agrega des_horaEvento, des_url.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_enTaquilla_selectBO</td><td class="px-4 py-2 font-mono">ctl_funciones_evento_enTaquilla_select_v2</td><td class="px-4 py-2">Solo funciones de taquilla. Incluye comision_boletoImpreso.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_guardarBO</td><td class="px-4 py-2 font-mono">DAL ctl_funciones_evento_guardarDAL</td><td class="px-4 py-2">Alta/edición de función.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_paquetes_selectBO</td><td class="px-4 py-2 font-mono">ctl_funciones_paquetes_select</td><td class="px-4 py-2">Funciones de un paquete padre.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa DAL — <code class="font-mono text-slate-700 text-base">mae_eventosDAL</code> (métodos principales)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método DAL</th><th class="px-4 py-2 font-semibold">SP invocado</th><th class="px-4 py-2 font-semibold">Patrón</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_selectDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_select(...)</td><td class="px-4 py-2">Reader (A); 69 columnas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventosActivos_selectDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventosActivos_select(...)</td><td class="px-4 py-2">Reader (A); 70 columnas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_porID_selectDAL(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_porID_select_v2(id_evento)</td><td class="px-4 py-2">Reader (A); 61 columnas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_taquilla_selectDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_taquilla_select_v2(...)</td><td class="px-4 py-2">Reader (A); 61 columnas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_enLinea_selectDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_enLinea_select(categoria_id)</td><td class="px-4 py-2">Reader (A); 62 columnas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_enLinea_select_v3DAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_enLinea_select_v3(0)</td><td class="px-4 py-2">Reader (A); 32 columnas + formato fecha en español.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardarDAL(evento, id_usuario, ...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar(@id_evento, ...)</td><td class="px-4 py-2">Patrón C (parametrizado); Reader retorna id_evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_v2DAL(idEvento, ...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_v2(...) + sub-CALLs</td><td class="px-4 py-2">Patrón C con MySqlTransaction; 3 grupos de sub-CALLs.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_generalesDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_generales(@...)</td><td class="px-4 py-2">Patrón C.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_imagenesDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_imagenes(@...)</td><td class="px-4 py-2">Patrón C.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_plantillasDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_plantillas(@...)</td><td class="px-4 py-2">Patrón C.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_guardar_metodosPagoDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_metodosPago(@...)</td><td class="px-4 py-2">Patrón C.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">guardar_redesSocialesDAL(...)</td><td class="px-4 py-2 font-mono">CALL guardar_redesSociales(@...)</td><td class="px-4 py-2">Patrón C.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_eliminarDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_eliminar(id_evento, opcion, id_usuario)</td><td class="px-4 py-2">Patrón A/B.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">secciones_zonas_evento_guardarDAL(...)</td><td class="px-4 py-2 font-mono">CALL secciones_zonas_evento_guardar_v1(@...)</td><td class="px-4 py-2">Patrón C; 21 parámetros CSV.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_calcula_servicioDAL(...)</td><td class="px-4 py-2 font-mono">CALL mae_eventos_calcula_servicio(idEvento, idtipoventa, precioVenta)</td><td class="px-4 py-2">Reader (A); devuelve Double.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_disponibilidadEvento_selectDAl(...)</td><td class="px-4 py-2 font-mono">CALL rpt_disponibilidadEvento_select_v1(evento_id, 0)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">disponibilidad_Evento_selectDAl(...)</td><td class="px-4 py-2 font-mono">CALL sp_disponibilidad_evento_select(evento_id)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_preventa_guardarDAL(...)</td><td class="px-4 py-2">SP SQL Server via SprocFactory</td><td class="px-4 py-2">Ruta legado; inserta en ctl_eventos_preventa.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.6 Capa DAL — <code class="font-mono text-slate-700 text-base">cat_temporadasDAL</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Patrón</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_temporadas_selectDAL(id_sistema, ...)</td><td class="px-4 py-2 font-mono">CALL cat_temporadas_select(id_sistema)</td><td class="px-4 py-2">Reader (A); 4 columnas: id, nombre, fecha, activo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_temporadas_guardarDAL(nom_temporada, ...)</td><td class="px-4 py-2 font-mono">CALL cat_temporadas_guardar('nom_temporada')</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.7 Capa DAL — <code class="font-mono text-slate-700 text-base">ctl_funciones_eventoDAL</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Patrón</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_selectDAL(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_select(id_evento)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_selectDAL_ventas(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_select_ventas(id_evento)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_paquete_evento_selectDAL(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL ctl_paquete_evento_select(id_evento)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_enLinea_selectDAL(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_enLinea_select(id_evento)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_enTaquilla_selectDAL(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_enTaquilla_select_v2(id_evento)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_guardarDAL(...)</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_guardar(...)</td><td class="px-4 py-2">Patrón C o A.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_paquetes_selectDAL(id_evento, ...)</td><td class="px-4 py-2 font-mono">CALL ctl_funciones_paquetes_select(id_evento)</td><td class="px-4 py-2">DataAdapter (B).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code class="font-mono text-slate-700">mae_eventosEntity</code> (campos clave)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">PK del evento. 0 en alta, asignado por el SP en insert.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fecha_evento</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Fecha y hora del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_taquilla</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = habilitado para venta en taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_linea</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = habilitado para venta en línea.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_preventa</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = preventa activa.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_habilitarEvento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = evento visible al público.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_banner</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = aparece en el carrusel destacado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_urlOculta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = la URL del evento es oculta (acceso directo solo).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_url</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Slug URL del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_temporada</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a cat_temporadas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_recinto</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a cat_recintos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoEvento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a cat_tipoEventos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_categoria</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a cat_categorias.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_promotor</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a promotor/equipo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_servicio</td><td class="px-4 py-2">decimal</td><td class="px-4 py-2">Porcentaje/monto del cargo general.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_servicio_efectivo / _tarjeta</td><td class="px-4 py-2">decimal</td><td class="px-4 py-2">Cargo por efectivo / tarjeta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_servicio_netpay, _oxxo, _spei, _tres, _seis, _nueve, _doce</td><td class="px-4 py-2">decimal</td><td class="px-4 py-2">Cargos por pasarela/MSI.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_inicioVentaTaquilla / fec_finVentaTaquilla</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Ventana de venta en taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_inicioVentaLinea / fec_finVentaLinea</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Ventana de venta en línea.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_inicioPreventa / fec_finPreventa</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Ventana de preventa.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción larga (HTML, editada con TinyMCE).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_ImagenTaquilla, _Escritorio, _Movil, _Correo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Rutas relativas de imágenes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = evento activo en BD.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad <code class="font-mono text-slate-700">cat_temporadasEntity</code></h3>
+      <div class="mt-2 bg-white rounded-lg border border-slate-200 shadow-sm p-4 font-mono text-sm text-slate-700">
+        id_temporada:int · nom_temporada:string · fec_registro:DateTime · opc_activo:int
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Entidad <code class="font-mono text-slate-700">ctl_funciones_eventoEntity</code></h3>
+      <div class="mt-2 bg-white rounded-lg border border-slate-200 shadow-sm p-4 font-mono text-xs text-slate-700 leading-relaxed">
+        id_funciones:int · id_evento_padre:int · id_evento_funcion:int · id_usuario:int · nom_evento:string · des_fechaEvento:string · des_imagenTaquilla:string · fecha_evento:string · id_recinto:int · id_tipoServicio:int · num_servicio:string · num_servicio_efectivo:string · num_servicio_tarjeta:string · id_tipoEvento:int · comision_boletoImpreso:int · fec_finVentaLinea:string · des_url:string
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Entidad <code class="font-mono text-slate-700">cat_tipoVentaEntity</code></h3>
+      <div class="mt-2 bg-white rounded-lg border border-slate-200 shadow-sm p-4 font-mono text-sm text-slate-700">
+        id_tipoventa:int · des_tipoVenta:string · id_venta:string
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.5 Tabla <code class="font-mono text-slate-700">mae_eventos</code> (DDL de referencia)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">mae_eventos
+  id_evento          int PK
+  nom_evento         varchar(250) NOT NULL
+  fecha_evento       datetime NOT NULL
+  fecha_registro     datetime DEFAULT GETDATE()
+  opc_taquilla       int DEFAULT 0
+  opc_habilitarEvento int DEFAULT 0
+  opc_linea          int DEFAULT 0
+  opc_disponibilidadlinea int DEFAULT 0
+  opc_preventa       int DEFAULT 0
+  des_evento         varchar(2000)
+  des_url            varchar(250)
+  id_tipoFecha       int NOT NULL
+  id_tipoEvento      int NOT NULL
+  id_estatusEvento   int NOT NULL
+  id_temporada       int NOT NULL
+  id_moneda          int NOT NULL
+  id_recinto         int NOT NULL
+  num_longitudQR     int
+  des_descripcionCorta varchar(250)
+  des_badges         varchar(250)
+  fec_inicioVentaTaquilla datetime
+  fec_finVentaTaquilla    datetime
+  fec_inicioVentaLinea    datetime
+  fec_finVentaLinea       datetime
+  fec_inicioPreventa      datetime
+  fec_finPreventa         datetime
+  opc_activo         int NOT NULL</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.6 Tabla <code class="font-mono text-slate-700">cat_temporadas</code></h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">cat_temporadas
+  id_temporada  int PK
+  nom_temporada varchar(250) NOT NULL
+  fec_registro  datetime DEFAULT GETDATE()
+  opc_activo    int DEFAULT 1</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.7 Stored Procedures principales</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Operación</th><th class="px-4 py-2 font-semibold">Parámetros clave</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_select(...)</td><td class="px-4 py-2">Consulta filtrada</td><td class="px-4 py-2">0 = sin filtro en cada campo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventosActivos_select(...)</td><td class="px-4 py-2">Solo activos (opc_activo=1)</td><td class="px-4 py-2">Mismos filtros.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_porID_select_v2(id_evento)</td><td class="px-4 py-2">Por ID</td><td class="px-4 py-2">Retorna 61 columnas con datos del recinto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar(@id_evento, ...)</td><td class="px-4 py-2">Alta/edición</td><td class="px-4 py-2">@id_evento=0 → INSERT; &gt;0 → UPDATE. Retorna id_evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_v2(@idEvento, ...)</td><td class="px-4 py-2">Alta/edición extendida</td><td class="px-4 py-2">51 parámetros; incluye MSI, badges, comision_boletoImpreso.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_generales(@...)</td><td class="px-4 py-2">Solo datos generales</td><td class="px-4 py-2"></td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_imagenes(@...)</td><td class="px-4 py-2">Solo imágenes</td><td class="px-4 py-2"></td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_plantillas(@...)</td><td class="px-4 py-2">Solo plantillas de boleto</td><td class="px-4 py-2">Incluye ventana temporal fec_inicio/fec_fin.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_guardar_metodosPago(@...)</td><td class="px-4 py-2">Métodos de pago y comisiones</td><td class="px-4 py-2"></td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL guardar_redesSociales(@...)</td><td class="px-4 py-2">Redes sociales del evento</td><td class="px-4 py-2">Lista iterada en DAL.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_eliminar(id_evento, opcion, id_usuario)</td><td class="px-4 py-2">Baja</td><td class="px-4 py-2">opcion determina tipo de baja.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL secciones_zonas_evento_guardar_v1(@...)</td><td class="px-4 py-2">Zonas y secciones</td><td class="px-4 py-2">21 parámetros CSV.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_temporadas_select(id_sistema)</td><td class="px-4 py-2">Catálogo temporadas</td><td class="px-4 py-2"></td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_select(id_evento)</td><td class="px-4 py-2">Funciones del evento</td><td class="px-4 py-2"></td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_funciones_evento_guardar(...)</td><td class="px-4 py-2">Alta/edición de función</td><td class="px-4 py-2"></td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_calcula_servicio(idEvento, idtipoventa, precioVenta)</td><td class="px-4 py-2">Calcula cargo</td><td class="px-4 py-2">Retorna monto del cargo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_disponibilidadEvento_select_v1(evento_id, 0)</td><td class="px-4 py-2">Disponibilidad por zona</td><td class="px-4 py-2">Totales vendidos, aforo, bloqueados, cortesías, disponibles.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_metodosPago_evento_guardar(@...)</td><td class="px-4 py-2">Método de pago</td><td class="px-4 py-2">Llamado iterativamente en guardar_v2.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_evento_redesSociales_guardar(@...)</td><td class="px-4 py-2">Red social</td><td class="px-4 py-2">Idem.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_evento_plantillas_guardar(@...)</td><td class="px-4 py-2">Plantilla</td><td class="px-4 py-2">Idem.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL mae_eventos_por_url_select_v3('url')</td><td class="px-4 py-2">Por URL amigable</td><td class="px-4 py-2">Guarda en Session["Evento_seleccionado"].</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2 font-mono text-xs">id_evento = 0 en guardar</td><td class="px-4 py-2 text-sm">El SP genera el siguiente id_evento con MAX(id_evento)+1 e inserta un nuevo registro.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">Filtros con valor 0 en mae_eventos_select</td><td class="px-4 py-2 text-sm">El SP los interpreta como "sin filtro" y devuelve todos los registros que coincidan con los demás criterios.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">nomEvento vacío en mae_eventos_select</td><td class="px-4 py-2 text-sm">El SP usa LIKE '%'+isnull(@nomEvento, E.nom_evento)+'%'; si es null no filtra por nombre.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">opc_preventa = 0 en guardar generales</td><td class="px-4 py-2 text-sm">Se fuerza ctl_preventa_evento_guardar con opc_activo=0 para desactivar la lista de correos de preventa.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">imageData = "" en guardar carrusel</td><td class="px-4 py-2 text-sm">Se reutiliza des_imagenPlantillasBD como ruta; no se escribe ningún archivo físico.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">imageData != "" en guardar carrusel</td><td class="px-4 py-2 text-sm">Se escribe el archivo en 2 rutas físicas (path, pathWeb) y se llama al SP con la ruta relativa construida.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">chkTaquilla, chkLinea, chkPreventa</td><td class="px-4 py-2 text-sm">Calculados en el SP con CASE WHEN getdate() BETWEEN fec_inicio AND fec_fin THEN 1 ELSE 0 END; indican si la ventana de venta está abierta en el momento de la consulta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">mae_eventos_guardar_v2 sin elementos en alguna lista</td><td class="px-4 py-2 text-sm">Los foreach no ejecutan ningún CALL; el SP principal ya se completó; el commit se aplica igualmente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono text-xs">fec_inicioPreventa y fec_finPreventa en guardar v2</td><td class="px-4 py-2 text-sm">Se toman directamente de array_general; no provienen de los parámetros de cadena; se formatean como "yyyy/MM/dd H:mm:ss".</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevo canal de venta:</strong> agregar columnas <code class="bg-slate-200 px-1 rounded">opc_*</code> y ventanas <code class="bg-slate-200 px-1 rounded">fec_*</code> en <code class="bg-slate-200 px-1 rounded">mae_eventos</code>, ampliar el SP <code class="bg-slate-200 px-1 rounded">mae_eventos_guardar_v2</code> y la entidad <code class="bg-slate-200 px-1 rounded">mae_eventosEntity</code>.</li>
+        <li><strong>Nuevos formatos de imagen:</strong> agregar una ruta adicional en <code class="bg-slate-200 px-1 rounded">eventos_guardarImagen</code> y el campo correspondiente en la entidad.</li>
+        <li><strong>Nuevas comisiones MSI:</strong> replicar el patrón <code class="bg-slate-200 px-1 rounded">num_servicio_tres/seis/nueve/doce</code> agregando el campo en la entidad y el parámetro en el SP.</li>
+        <li><strong>Rutas de archivo desde configuración:</strong> reemplazar las constantes estáticas <code class="bg-slate-200 px-1 rounded">path</code>, <code class="bg-slate-200 px-1 rounded">pathWeb</code>, <code class="bg-slate-200 px-1 rounded">pathWebWebhook</code> del code-behind por valores leídos desde <code class="bg-slate-200 px-1 rounded">Web.config → appSettings</code> o <code class="bg-slate-200 px-1 rounded">Server.MapPath()</code>.</li>
+        <li><strong>Nuevo tipo de reporte de disponibilidad:</strong> agregar un SP análogo a <code class="bg-slate-200 px-1 rounded">rpt_disponibilidadEvento_select_v1</code> y el método correspondiente en DAL/BO/Facade.</li>
+        <li><strong>Preventa por canal adicional:</strong> extender <code class="bg-slate-200 px-1 rounded">ctl_preventa_eventoEntity</code> y el SP <code class="bg-slate-200 px-1 rounded">ctl_preventa_evento_guardar</code>.</li>
+        <li><strong>Guardar imagen v2 desde servidor de archivos externo:</strong> <code class="bg-slate-200 px-1 rounded">eventos_guardarImagen</code> puede refactorizarse para delegar la escritura a un servicio externo (S3, CDN) sin cambiar la firma del <code class="bg-slate-200 px-1 rounded">[WebMethod]</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Gestión de Eventos — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

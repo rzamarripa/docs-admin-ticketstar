@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Taquilla (Venta Presencial) · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Taquilla (Venta Presencial)</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Venta presencial de boletos en el sistema administrador TicketStar: selección de evento/zona/sección,
+        reserva temporal de asientos, confirmación de venta, generación de PDF con iTextSharp y QR,
+        envío por correo (AWS SES) y por WhatsApp (UltraMsg / Twilio), bloqueo de asientos
+        y consulta de disponibilidad.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">iTextSharp · QZ Tray</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">AWS SES · UltraMsg</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al personal de taquilla <strong>registrar ventas presenciales</strong> de boletos para eventos.
+        El flujo principal abarca:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Seleccionar el evento y filtrar zonas/secciones disponibles según el tipo de evento (función, paquete o abono).</li>
+        <li>Reservar temporalmente los asientos seleccionados (<code class="bg-slate-200 px-1 rounded">Guardar_temporales</code>) para evitar colisiones entre cajeros.</li>
+        <li>Confirmar la venta (<code class="bg-slate-200 px-1 rounded">Mae_ventas_guardar_detalle</code> para eventos con mapa de asientos, o <code class="bg-slate-200 px-1 rounded">venta_lista_Guardar</code> para eventos de lista libre).</li>
+        <li>Generar el PDF del boleto con QR único por asiento y enviarlo al comprador por correo o WhatsApp.</li>
+        <li>Gestionar bloqueos de asientos (cortesías, mantenimiento, etc.).</li>
+        <li>Consultar disponibilidad de secciones en tiempo real.</li>
+      </ol>
+      <p class="mt-4 text-slate-700">
+        El módulo opera exclusivamente dentro de la sesión autenticada (<code class="bg-slate-200 px-1 rounded">Session["datosUsuario"]</code>).
+        Todos sus métodos de negocio se invocan a través de <code class="bg-slate-200 px-1 rounded">mobileBO.Facade</code>.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Marcado HTML con mapa SVG del recinto, formularios y scripts. Usa <code>SiteMenu.Master</code>.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code> y 32 <code>[WebMethod]</code> estáticos que atienden las llamadas AJAX del frontend.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/vista.aspx.designer.cs</td><td class="px-4 py-2">UI generado</td><td class="px-4 py-2 font-sans">Declaraciones de controles ASP.NET (no editar).</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/js/vista1.44.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Lógica de presentación: manejo del mapa SVG, carrito de asientos, llamadas <code>PageMethod</code>.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/js/qz.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Integración con QZ Tray para impresión directa en impresora térmica.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/js/jsrsasign-all-min.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Firma RSA del mensaje para autenticar con QZ Tray.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/Taquilla_v2/assets/signing/sign-message.js</td><td class="px-4 py-2">UI (JavaScript)</td><td class="px-4 py-2 font-sans">Función de firma RSA para QZ Tray.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2 font-sans">Punto de entrada único de negocio; expone todos los métodos que consume el code-behind.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Mae_ventasBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Orquesta la venta: llama DAL, genera QR, construye PDF (iTextSharp), envía correo y WhatsApp.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_tipo_bloqueoBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de bloqueo/desbloqueo de asientos.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/mae_eventosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consulta eventos disponibles en taquilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_secciones_zonasBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Consultas de ocupación, disponibilidad y estado de secciones/zonas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_zonas_recintosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Listado de zonas por recinto (con y sin filtro de evento).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_permisosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Permisos de operación del usuario de taquilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_descuentosBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Descuentos aplicables por zona/sección en taquilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_promocionesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Promociones activas por evento/zona/sección en taquilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_eventos_paqueteBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Sub-eventos de un evento de tipo paquete.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/Mae_ventasDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a datos de ventas: guarda cabecera, detalle, temporales; consultas y cancelaciones.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_tipo_bloqueoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">CRUD de bloqueos de secciones.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_secciones_zonasDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Consulta de asientos vendidos, temporales, bloqueos y secciones terminadas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_zonas_recintosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Listado de zonas del recinto.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/mae_eventosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Listado de eventos y disponibilidad por sección.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_clientesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Alta y consulta de clientes.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_descuentoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Descuentos por taquilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_promocionesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Promociones por taquilla.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_eventos_paqueteDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Sub-eventos de paquetes.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_permisosDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Permisos del usuario.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/Mae_ventasEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de cabecera y detalle de venta (asientos, precios, zonas, etc.).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_tipo_bloqueoEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de tipo de bloqueo y bloqueo de sección.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/ctl_detalle_ventasEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO del renglón de detalle de venta (asiento, precio, QR, plantilla, etc.).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_clientesEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO del cliente comprador.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Flujo principal — Venta con mapa de asientos (función/abono)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Cajero (navegador)
+  │  Carga Taquilla_v2/vista.aspx
+  ▼
+[UI] Page_Load
+  │  Session["datosUsuario"] != null → continúa
+  │
+  │  JS: PageMethod.mae_eventos_select(...)
+  ▼
+[UI WebMethod] mae_eventos_select
+  │  Lee usuario de Session
+  ▼
+[Facade] mae_eventos_taquilla_select(id_usuario, id_evento, ...)
+  ▼
+[BO] mae_eventosBO.mae_eventos_taquilla_selectBO(...)
+  ▼
+[DAL] mae_eventosDAL.mae_eventos_taquilla_selectDAL(...)
+  │  CALL mae_eventos_taquilla_select_v2(id_sistema, id_evento, nomEvento, ...)
+  ▼
+[BD] → List&lt;mae_eventosEntity&gt;
+
+  │  Cajero selecciona evento → JS pide zonas
+  ▼
+[WebMethod] zonas_taquilla_evento_select(idRecinto, idEvento)
+  ▼
+[Facade → BO → DAL] CALL ctl_zonas_recintos_eventos_select_v2(idRecinto, idEvento)
+  ▼  List&lt;ctl_zonas_recintosEntity&gt;
+
+  │  Cajero selecciona zona → JS pide secciones
+  ▼
+[WebMethod] secciones_evento_select(idSvg, idRecinto, idEvento)
+  ▼
+[Facade → BO → DAL] CALL ctl_secciones_zonas_evento_select_v2(idSvg, idRecinto, idEvento)
+  ▼  List&lt;ctl_secciones_zonasEntity&gt;  (incluye asientos vendidos/bloqueados)
+
+  │  [WebMethod] secciones_ven(idEvento, idZona, idSeccion, id_tipoEvento)
+  ▼
+[Facade → BO → DAL] CALL secciones_zonas_vendidos_v2(idEvento, idZona, idSeccion)
+  ▼  Asientos ocupados para pintar mapa SVG
+
+  │  Cajero selecciona asientos → JS reserva temporales
+  ▼
+[WebMethod] Guardar_temporales(id_evento, ..., arrayVenta[])
+  │  usuario[0].id_usuario → id_usuarioRegistra
+  ▼
+[Facade] guardar_temporales(...)
+  ▼
+[BO] Mae_ventasBO.guardar_temporalesBO(...)
+  ▼
+[DAL] guardar_temporalesDAL(...)
+  │  CALL mae_ventas_temp_guardar_v2(id_evento, ...) → id_ventaTemp
+  │  loop por asiento: CALL ctl_detalle_ventas_temp_guardar_ventas(id_ventaTemp, ...)
+  ▼  List&lt;Mae_ventasEntity&gt; (Id_venta = id_ventaTemp)
+
+  │  Cajero confirma → JS valida asientos aún libres
+  ▼
+[WebMethod] Mae_ventas_validar_Asientos(id_evento, arrayAcientoSelecionado[])
+  ▼
+[Facade → BO → DAL]
+  │  loop: CALL mae_ventas_validar_evento_v2(id_evento, id_zona, cod_svg_seccion, id_seccion)
+  ▼  List&lt;Mae_ventasEntity&gt; (campo validaVenta indica disponibilidad)
+
+  │  OK → JS llama guardar venta definitiva
+  ▼
+[WebMethod] Mae_ventas_guardar_detalle(id_evento, id_tipoventa, ..., arrayAcientos[],
+            telefonowhatsapp, telefonowhatsappB)
+  │  Determina MetodoPago = EFECTIVO|TARJETA|WEB según id_tipoventa
+  ▼
+[Facade] Mae_ventas_guardar_detalle(...)
+  ▼
+[BO] Mae_ventasBO.Mae_ventas_guardar_detalleBO(...)
+  ▼
+[DAL] Mae_ventasDAL.Mae_ventas_guardar_detalleDAL(...)
+  │  CALL mae_ventas_guardar_v_3(id_evento, id_tipoventa, total, ...)
+  │  Opcional: CALL cat_clientes_guardar(nom_cliente, ...)
+  │  loop por asiento: CALL ctl_detalle_ventas_guardar_v3(id_venta, ...)
+  ▼  List&lt;Mae_ventasEntity&gt; (Id_venta, contraseña)
+
+  │  Si num_enviarBoletos == 1:
+  ├─ Sin WhatsApp → Facade.enviar_Boleto(correo, ...)
+  │    ▼
+  │  [BO] enviar_Boleto(...)
+  │    │  DAL: CALL ctl_detalle_ventas_select_v3J(id_venta, 1)
+  │    │  loop detalle: generarQR(des_codigoQR, rutaJPG)
+  │    │  generarPDF(id_venta, rutaPDF, ...)   ← iTextSharp
+  │    │  SmtpClient.Send(mail con PDF adjunto) ← AWS SES TLS 1.2:587
+  │    ▼
+  └─ Con WhatsApp (solo telefonowhatsapp) → Facade.enviar_BoletoWhatsapp(...)
+       ▼  [BO] genera PDF → UltraMsg REST API (POST /messages/document + /messages/chat)
+  └─ Con WhatsApp alternativo (telefonowhatsappB) → Facade.enviar_BoletoWhatsappB(...)
+       ▼  [BO] genera PDF (sin envío de mensaje adicional)
+
+  ▼  Mae_ventasEntityInterface {datos, error, numeroError} → JSON al cliente JS</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Flujo — Venta de lista libre (eventos sin mapa de asientos)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Cajero selecciona zona/sección/cantidad
+  ▼
+[WebMethod] venta_lista_Guardar(id_evento, id_tipoventa, ..., zonas, secciones, precios, ...)
+  ▼
+[Facade] Mae_ventas_lista_guardar(Mae_ventasEntity)
+  ▼
+[BO] Mae_ventasBO.Mae_ventas_lista_guardarBO(...)
+  ▼
+[DAL] CALL mae_ventas_lista_guardar(id_evento, id_tipoventa, total, ...)
+  │   loop: (internamente en SP) inserta detalle por cada boleto
+  ▼  List&lt;Mae_ventasEntity&gt;</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Flujo — Cancelación de reserva temporal</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Cajero cancela antes de confirmar
+  ▼
+[WebMethod] cancelar_venta_temp(idVentaTemp)
+  │  usuario != null → usuario[0].id_usuario
+  ▼
+[Facade] ventas_cancelar_temp(idVentaTemp, id_usuario)
+  ▼
+[BO] mae_ventas_temp_cancelarBO(...)
+  ▼
+[DAL] CALL mae_ventas_temp_cancelar(id_venta, id_usuario)
+  ▼  libera los asientos temporales</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Flujo — Bloqueo de asientos</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Cajero selecciona asientos y tipo de bloqueo
+  ▼
+[WebMethod] guardar_asiento_bloqueos(id_evento, des_idEvento, arrayAcientos[],
+            id_recinto, tipo_bloqueo, desComentario, id_tipoEvento)
+  │  usuario[0].id_usuario
+  ▼
+[Facade] guardar_Asientos_bloqueados(...)
+  ▼
+[BO] cat_tipo_bloqueoBO.guardar_Asientos_bloqueadosBO(...)
+  ▼
+[DAL] cat_tipo_bloqueoDAL.guardar_Asientos_bloqueadosDAL(...)
+  │  por id_tipoEvento = 1 (función): CALL ctl_bloqueos_seccion_guardar_v2(...)
+  │  por id_tipoEvento ≠ 1 (paquete): CALL ctl_bloqueos_seccion_guardar_paquetes_v2(...)
+  ▼  int (1=éxito, 0=error)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Flujo — Reimpresión / vista previa de boleto en pantalla</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Cajero solicita ver boleto ya emitido
+  ▼
+[WebMethod] ver_Boleto(numVenta, id_tipoImprecion)
+  ▼
+[Facade] ver_Boleto("", numVenta, "", id_tipoImprecion)
+  ▼
+[BO] Mae_ventasBO.ver_Boleto(...)
+  │  DAL: CALL ctl_detalle_ventas_select_v3J(numVenta, id_tipoImprecion)
+  │  generarQR + generarPDF → archivo en ~/Envio_Boletos/boletoN.pdf
+  │  si existe archivo → retorna ruta
+  ▼
+[UI WebMethod] lee bytes → Convert.ToBase64String → string al JS
+  │  JS muestra el PDF embebido en el navegador</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL reciben <code>ref string _error, ref int _numeroError</code>.
+        La fachada <code>Facade</code> es la única superficie <code>public</code> de negocio.
+        Los <code>[WebMethod]</code> en el code-behind son <code>static</code> y leen la sesión vía <code>HttpContext.Current.Session</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — <code class="font-mono text-base">vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>Proyecto/Principal/Taquilla_v2/vista.aspx.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> verifica <code>Session["datosUsuario"] != null</code>; en caso negativo redirige a <code>~/Cuentas/login/vista.aspx</code>. En postback y primer acceso no ejecuta lógica adicional.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> garantiza que solo usuarios autenticados accedan al módulo.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">clientes_Guardar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static cat_clientesEntityInterface clientes_Guardar(string nom_cliente, string des_correo, string des_celular, string des_direccion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_clientesEntityInterface</code> (<code>datos</code>, <code>error</code>, <code>numeroError</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> construye <code>cat_clientesEntity</code> → <code>Facade.cat_clientes_guardar(entity)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> inserta o actualiza el registro del cliente en BD.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">clientes_Select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static cat_clientesEntityInterface clientes_Select()</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.cat_clientes_select()</code> → devuelve lista de todos los clientes.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">enviar_Boleto <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface enviar_Boleto(string to, string subject, int numVenta, string descuento1, string metodoPago, int id_tipoImprecion, string contraseña)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code> (<code>error</code>, <code>numeroError</code>).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> llama <code>Facade.enviar_Boleto(..., id_plantillas=0)</code>. Genera PDF y lo envía por correo.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> reenvío manual de boleto a la dirección indicada.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static mae_eventosEntityInterface mae_eventos_select(int id_usuariosistema, int id_evento, string nomEvento, int id_temporada, int id_Promotor)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>usuario = Session["datosUsuario"]</code>; llama <code>Facade.mae_eventos_taquilla_select(usuario[0].id_usuario, ...)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> devuelve solo eventos habilitados para taquilla del usuario.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">secciones_ven <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static ctl_secciones_zonasEntityInterface secciones_ven(int idEvento, int idZona, int idSeccion, int id_tipoEvento)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.secciones_ven(idEvento, idZona, idSeccion, id_tipoEvento)</code> → estado de asientos de la sección (vendidos/bloqueados).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">guardar_asiento_bloqueos <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int guardar_asiento_bloqueos(int id_evento, string des_idEvento, List&lt;Mae_ventasEntity&gt; arrayAcientos, int id_recinto, int tipo_bloqueo, string desComentario, int id_tipoEvento)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> (0=error, 1=éxito).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>usuario[0].id_usuario</code> de sesión → <code>Facade.guardar_Asientos_bloqueados(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">tipo_bloqueo_actualizar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static cat_tipo_bloqueoEntityInterface tipo_bloqueo_actualizar(string id_bloqueo, int id_evento, int id_recinto, string zonas, string secciones, string nomSecciones, string codSecciones)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>usuario[0].id_usuario</code>; construye <code>cat_tipo_bloqueoEntity</code> con <code>id_usuario_modifico</code> → <code>Facade.cat_tipo_bloqueo_actualizar(entity)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ver_Boleto <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static string ver_Boleto(int numVenta, int id_tipoImprecion)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>string</code> (Base64 del PDF, o vacío si no se generó).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.ver_Boleto("", numVenta, "", id_tipoImprecion)</code> → si existe el archivo: <code>File.ReadAllBytes(ruta)</code> → <code>Convert.ToBase64String</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_guardar_detalle <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface Mae_ventas_guardar_detalle(int id_evento, int id_tipoventa, double total, int num_asientos, int num_enviarBoletos, string des_CorreoEnvio, string des_operacion, string des_boleto, int id_cliente, List&lt;Mae_ventasEntity&gt; arrayAcientos, string nombresBoletos, string correoBoletos, string telefonoBoletos, int id_plantilla, double servicio, double total_sin_calculos, string des_evento_id, int id_tipoImprecion, int total_impresion, List&lt;cat_clientesEntity&gt; arrayCliente, int aplicarClienteTodos, string telefonowhatsapp, string telefonowhatsappB)</code></p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>usuario[0].id_usuario</code>.</li>
+            <li>Si <code>telefonowhatsapp == ""</code> → usa <code>telefonowhatsappB</code>.</li>
+            <li><code>Facade.Mae_ventas_guardar_detalle(...)</code> → persiste cabecera + detalle en BD.</li>
+            <li>Si <code>num_enviarBoletos == 1</code>: determina <code>MetodoPago</code> (EFECTIVO/TARJETA/WEB) por <code>id_tipoventa</code>; sin WhatsApp → correo AWS SES; con <code>telefonowhatsapp</code> → UltraMsg; con <code>telefonowhatsappB</code> → <code>Facade.enviar_BoletoWhatsappB</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> venta definitiva + entrega del boleto al comprador.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Guardar_temporales <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface Guardar_temporales(int id_evento, int id_tipoventa, double total, int num_asientos, int num_enviarBoletos, string des_CorreoEnvio, string des_operacion, string des_boleto, int id_cliente, List&lt;Mae_ventasEntity&gt; arrayVenta)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> si <code>usuario != null</code> → <code>Facade.guardar_temporales(id_evento, ..., arrayVenta, usuario[0].id_usuario, id_usuarioWeb=0)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">venta_lista_Guardar <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>Mae_ventasEntityInterface</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> lee <code>usuario[0].id_usuario</code>; construye <code>Mae_ventasEntity</code> completo con todos los parámetros → <code>Facade.Mae_ventas_lista_guardar(entity)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> persiste la venta sin mapa de asientos (eventos de lista libre).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mae_ventas_validar_Asientos <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface Mae_ventas_validar_Asientos(int id_evento, List&lt;Mae_ventasEntity&gt; arrayAcientoSelecionado)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>Facade.Mae_ventas_validar_Asiento(id_evento, arrayAcientoSelecionado)</code> → para cada asiento verifica en BD que siga disponible antes de confirmar.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">cancelar_venta_temp <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static Mae_ventasEntityInterface cancelar_venta_temp(int idVentaTemp)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> si <code>usuario != null</code> → <code>Facade.ventas_cancelar_temp(idVentaTemp, usuario[0].id_usuario)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">rpt_disponibilidadEventoSecciones_select <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static rpt_disponibilidadEvento_custonEntyti rpt_disponibilidadEventoSecciones_select(int evento_id)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> si <code>usuario != null</code> → <code>Facade.rpt_disponibilidadEventoSecciones_select(evento_id)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Mensaje(string sAviso) <span class="text-xs text-slate-400">[privado]</span></h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> registra un <code>alert(sAviso)</code> como script de cliente vía <code>ClientScript.RegisterClientScriptBlock</code>. Solo se invoca desde <code>Page_Load</code> en caso de excepción.</p>
+        </article>
+
+        <p class="text-sm text-slate-600 mt-2">Otros WebMethods del code-behind: <code>recintos_select</code>, <code>zonas_taquilla_select</code>, <code>secciones_zonas_select</code>, <code>secciones_select</code>, <code>promociones_por_evento</code>, <code>descuentos_Select</code>, <code>tipo_bloqueo_select</code>, <code>ctl_bloqueos_seccion_select</code>, <code>plantilla_select</code>, <code>ctl_evento_plantillas_select</code>, <code>ctl_detalle_ventas_select</code>, <code>zonas_terminadas</code>, <code>secciones_ven_temp</code>, <code>zonas_bloqueo_ven</code>, <code>secciones_zonas_evento</code>, <code>zonas_taquilla_evento_select</code>, <code>secciones_evento_select</code>, <code>ctl_usuario_permisos</code>, <code>funciones_evento_select</code>, <code>promociones_Select</code>, <code>ctl_eventos_paquete_select</code>, <code>cat_estados_select</code>, <code>zonas_bloqueos_termiandas</code>. Todos delegan a <code>Facade</code> con el mismo patrón.</p>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Integración WhatsApp / mensajería</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Ruta</th>
+              <th class="px-4 py-2 font-semibold">Condición</th>
+              <th class="px-4 py-2 font-semibold">Mecanismo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2">UltraMsg directo</td><td class="px-4 py-2"><code>telefonowhatsapp != ""</code> y <code>telefonowhatsappB == ""</code></td><td class="px-4 py-2"><code>Facade.enviar_BoletoWhatsapp(...)</code> genera PDF; el code-behind llama UltraMsg REST (<code>/messages/document</code> y <code>/messages/chat</code>).</td></tr>
+            <tr><td class="px-4 py-2">UltraMsg alternativo (B)</td><td class="px-4 py-2"><code>telefonowhatsappB != ""</code></td><td class="px-4 py-2"><code>Facade.enviar_BoletoWhatsappB(...)</code> genera el PDF; el BO arma <code>MailMessage</code> sin enviarlo.</td></tr>
+            <tr><td class="px-4 py-2">Correo SMTP</td><td class="px-4 py-2"><code>telefonowhatsapp == ""</code></td><td class="px-4 py-2"><code>Facade.enviar_Boleto(...)</code> — AWS SES vía SMTP TLS 1.2 puerto 587.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-sm text-slate-600">Los métodos <code>enviarwhatsappCodig_o</code>, <code>enviarwhatsappCodigo</code> y <code>enviarwhatsappCodigo_</code> son prototipos de integración con Twilio, Sendinblue y SMS Masivos respectivamente; no están conectados al flujo de venta activo.</p>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa BO — <code class="font-mono text-base">Mae_ventasBO</code> (métodos relevantes al módulo)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_guardar_detalleBO(...)</td><td class="px-4 py-2">Delega directamente a <code>Mae_ventasDAL.Mae_ventas_guardar_detalleDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">guardar_temporalesBO(...)</td><td class="px-4 py-2">Delega a <code>guardar_temporalesDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_lista_guardarBO(...)</td><td class="px-4 py-2">Delega a <code>Mae_ventas_lista_guardarDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Mae_ventas_validar_AsientoBO(id_evento, arrayAcientos[])</td><td class="px-4 py-2">Delega a <code>Mae_ventas_validar_AsientoDAL</code>; valida disponibilidad asiento por asiento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_temp_cancelarBO(id_venta, id_usuario)</td><td class="px-4 py-2">Delega a <code>mae_ventas_temp_cancelarDAL</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">enviar_Boleto(to, subject, numVenta, ...)</td><td class="px-4 py-2">Consulta detalle vía DAL, ejecuta <code>generarQR</code> + <code>generarPDF</code>, envía con <code>SmtpClient</code> (AWS SES).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">enviar_BoletoWhatsappBO(telefonowhatsapp, ...)</td><td class="px-4 py-2">Igual que <code>enviar_Boleto</code> pero prepara <code>MailMessage</code> sin enviarlo por correo; genera el PDF que el code-behind envía por UltraMsg.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">enviar_BoletoWhatsappBBO(telefonowhatsappB, ...)</td><td class="px-4 py-2">Genera PDF; arma <code>MailMessage</code> sin enviarlo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">generarQR(sCodigo, rutaQR)</td><td class="px-4 py-2">Usa <code>Gma.QrCodeNet</code> (<code>QrEncoder</code>) → escribe imagen JPG/PNG en <code>~/Envio_Boletos/QR_&lt;codigo&gt;.jpg</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">generarPDF(numVenta, rutaPDF, ...)</td><td class="px-4 py-2">Selecciona variante según <code>tipoBoleto_id</code>: 3/6 → karnet vertical; 7/9 → karnet horizontal; resto → boleto estándar iTextSharp.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ver_Boleto(correo, numVenta, ...)</td><td class="px-4 py-2">Regenera el PDF de una venta existente y retorna la ruta del archivo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_evento_plantillas_selectBO(id_evento, id_plantilla)</td><td class="px-4 py-2">Devuelve la definición gráfica (posiciones, tipografía, imagen) de la plantilla para armar el PDF.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.4 Capa BO — <code class="font-mono text-base">cat_tipo_bloqueoBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">guardar_Asientos_bloqueadosBO(id_evento, ..., arrayVenta[], tipo_bloqueo)</td><td class="px-4 py-2">Itera el array de asientos → llama al DAL con el SP correspondiente al tipo de evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_selectBO(idZona, idRecinto, idSeccion, idEvento, id_tipoEvento)</td><td class="px-4 py-2">Retorna los bloqueos activos de la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_tipo_bloqueo_actualziarBO(entity)</td><td class="px-4 py-2">Actualiza un bloqueo existente (zonas, secciones, usuario que modificó).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_tipo_bloqueos_selectBO()</td><td class="px-4 py-2">Catálogo de tipos de bloqueo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.5 Capa DAL — <code class="font-mono text-base">Mae_ventasDAL</code> (SPs del módulo)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método DAL</th><th class="px-4 py-2 font-semibold">SP invocado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">Mae_ventas_guardar_detalleDAL(...)</td><td class="px-4 py-2">CALL mae_ventas_guardar_v_3(...) + por asiento CALL ctl_detalle_ventas_guardar_v3(...). Opcional: CALL cat_clientes_guardar(...).</td></tr>
+            <tr><td class="px-4 py-2">guardar_temporalesDAL(...)</td><td class="px-4 py-2">CALL mae_ventas_temp_guardar_v2(...) + por asiento CALL ctl_detalle_ventas_temp_guardar_ventas(...).</td></tr>
+            <tr><td class="px-4 py-2">Mae_ventas_lista_guardarDAL(entity)</td><td class="px-4 py-2">CALL mae_ventas_lista_guardar(id_evento, id_tipoventa, total, ...).</td></tr>
+            <tr><td class="px-4 py-2">Mae_ventas_validar_AsientoDAL(id_evento, array[])</td><td class="px-4 py-2">Por asiento: CALL mae_ventas_validar_evento_v2(id_evento, id_zona, cod_svg_seccion, id_seccion).</td></tr>
+            <tr><td class="px-4 py-2">mae_ventas_temp_cancelarDAL(id_venta, id_usuario)</td><td class="px-4 py-2">CALL mae_ventas_temp_cancelar(id_venta, id_usuario).</td></tr>
+            <tr><td class="px-4 py-2">ctl_detalle_ventas_selectDAL(id_venta, id_tipoImprecion)</td><td class="px-4 py-2">CALL ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion).</td></tr>
+            <tr><td class="px-4 py-2">ctl_evento_plantillas_selectDAL(id_evento, id_plantilla)</td><td class="px-4 py-2">CALL ctl_evento_plantillas_select(id_evento, id_plantilla).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.6 Capa DAL — <code class="font-mono text-base">ctl_secciones_zonasDAL</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método DAL</th><th class="px-4 py-2 font-semibold">SP invocado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">secciones_venDAL(idEvento, idZona, idsecc, id_tipoEvento)</td><td class="px-4 py-2">Función=1: CALL secciones_zonas_vendidos_v2(...). Paquete/abono: CALL secciones_zonas_vendidos_paquete_v2(...).</td></tr>
+            <tr><td class="px-4 py-2">secciones_ven_tempDAL(idEvento, idZona, idsecc, id_tipoEvento)</td><td class="px-4 py-2">Función: CALL secciones_zonas_vendidos_temp(...). Paquete: CALL secciones_zonas_vendidos_paquete_temp(...).</td></tr>
+            <tr><td class="px-4 py-2">zonas_terminadas_consultarDAL(idEvento, idZona, idsecc, id_tipoEvento)</td><td class="px-4 py-2">Función: CALL zonas_terminadas_consultar_v2(...). Paquete: CALL zonas_terminadas_paquete_consultar_v2(...).</td></tr>
+            <tr><td class="px-4 py-2">secciones_zonas_evento_selectDAL(idRecinto, idEvento)</td><td class="px-4 py-2">CALL secciones_zonas_evento_select_v1(idRecinto, idEvento).</td></tr>
+            <tr><td class="px-4 py-2">secciones_selectDAL(idSvg, idRecinto)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_select(idSvg, idRecinto).</td></tr>
+            <tr><td class="px-4 py-2">secciones_select_eventoDAL(idSvg, idRecinto, idEvento)</td><td class="px-4 py-2">CALL ctl_secciones_zonas_evento_select_v2(idSvg, idRecinto, idEvento).</td></tr>
+            <tr><td class="px-4 py-2">zonas_bloqueos_consultarDAL(idEvento, idZona, idsecc)</td><td class="px-4 py-2">CALL zonas_bloqueos_consultar(idEvento, idZona, idsecc).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.7 Capa DAL — <code class="font-mono text-base">ctl_zonas_recintosDAL</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Método DAL</th><th class="px-4 py-2 font-semibold">SP invocado</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">zonas_taquilla_selectDAL(idRecinto)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_select_v1(idRecinto).</td></tr>
+            <tr><td class="px-4 py-2">zonas_taquilla_eventos_selectDAL(idRecinto, idEvento)</td><td class="px-4 py-2">CALL ctl_zonas_recintos_eventos_select_v2(idRecinto, idEvento).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.8 Capa DAL — otros DALs del módulo</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">DAL</th><th class="px-4 py-2 font-semibold">Método</th><th class="px-4 py-2 font-semibold">SP</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono text-slate-700">
+            <tr><td class="px-4 py-2">mae_eventosDAL</td><td class="px-4 py-2">mae_eventos_taquilla_selectDAL(...)</td><td class="px-4 py-2">CALL mae_eventos_taquilla_select_v2(...)</td></tr>
+            <tr><td class="px-4 py-2">mae_eventosDAL</td><td class="px-4 py-2">rpt_disponibilidadEventoSecciones_selectDAl(evento_id)</td><td class="px-4 py-2">CALL rpt_disponibilidadEventoSecciones_select(evento_id)</td></tr>
+            <tr><td class="px-4 py-2">cat_tipo_bloqueoDAL</td><td class="px-4 py-2">guardar_Asientos_bloqueadosDAL(...)</td><td class="px-4 py-2">Función: CALL ctl_bloqueos_seccion_guardar_v2(...). Paquete: CALL ctl_bloqueos_seccion_guardar_paquetes_v2(...).</td></tr>
+            <tr><td class="px-4 py-2">cat_tipo_bloqueoDAL</td><td class="px-4 py-2">ctl_bloqueos_seccion_selectDAL(...)</td><td class="px-4 py-2">Función: CALL ctl_bloqueos_seccion_select(...). Paquete: CALL ctl_bloqueos_seccion_paquete_select_v2(...).</td></tr>
+            <tr><td class="px-4 py-2">cat_tipo_bloqueoDAL</td><td class="px-4 py-2">cat_tipo_bloqueo_selectDAL()</td><td class="px-4 py-2">CALL cat_tipo_bloqueo_select()</td></tr>
+            <tr><td class="px-4 py-2">cat_tipo_bloqueoDAL</td><td class="px-4 py-2">cat_tipo_bloqueo_actualziarDAL(entity)</td><td class="px-4 py-2">CALL ctl_bloqueos_seccion_actualizar(...)</td></tr>
+            <tr><td class="px-4 py-2">cat_descuentoDAL</td><td class="px-4 py-2">ctl_descuentos_evento_taquillaDAL(...)</td><td class="px-4 py-2">CALL ctl_descuentos_evento_taquilla(...)</td></tr>
+            <tr><td class="px-4 py-2">cat_promocionesDAL</td><td class="px-4 py-2">ctl_promociones_evento_taquillaDAL(...)</td><td class="px-4 py-2">CALL ctl_promociones_evento_taquilla_v2(...)</td></tr>
+            <tr><td class="px-4 py-2">cat_promocionesDAL</td><td class="px-4 py-2">promociones_por_evento_SelectDAL(id_evento)</td><td class="px-4 py-2">CALL ctl_promociones_por_evento_taquilla(id_evento)</td></tr>
+            <tr><td class="px-4 py-2">ctl_eventos_paqueteDAL</td><td class="px-4 py-2">ctl_eventos_paquete_selectDAL(id_evento_padre)</td><td class="px-4 py-2">CALL ctl_eventos_paquete_select(id_evento_padre)</td></tr>
+            <tr><td class="px-4 py-2">cat_permisosDAL</td><td class="px-4 py-2">ctl_usuario_permisos_selectDAL(id_usuario)</td><td class="px-4 py-2">CALL ctl_usuario_permisos_select(id_usuario)</td></tr>
+            <tr><td class="px-4 py-2">ctl_funciones_eventoDAL</td><td class="px-4 py-2">funciones_evento_select_ventasDAL(id_evento)</td><td class="px-4 py-2">CALL ctl_funciones_evento_select_ventas(id_evento)</td></tr>
+            <tr><td class="px-4 py-2">cat_clientesDAL</td><td class="px-4 py-2">cat_clientes_guardarDAL(entity)</td><td class="px-4 py-2">CALL cat_clientes_guardar(nom_cliente, des_celular, des_correo, ...)</td></tr>
+            <tr><td class="px-4 py-2">cat_clientesDAL</td><td class="px-4 py-2">cat_clientes_selectDAL()</td><td class="px-4 py-2">CALL cat_clientes_select()</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad principal — <code class="font-mono text-base">Mae_ventasEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Id_venta</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Identificador de la venta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Evento al que pertenecen los boletos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_tipoventa</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=Efectivo, 2=Tarjeta, otros=Web.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_total</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Subtotal sin cargos adicionales.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_asientos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Cantidad de boletos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_enviarBoletos</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=enviar por correo/WhatsApp, 0=no enviar.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Des_correoEnvioBoletos</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Correo del comprador.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Des_boleto</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Identificador externo/folio del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_Cliente</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a <code>cat_clientes</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_usuarioRegistro</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a <code>mae_usuariosistema</code> (cajero).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas / secciones / codSecciones</td><td class="px-4 py-2">string</td><td class="px-4 py-2">IDs/códigos CSV de zonas y secciones.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">precios / accesos</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Precios y tipos de acceso por asiento (CSV).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">descuentos / valor_descuentos</td><td class="px-4 py-2">string</td><td class="px-4 py-2">IDs y montos de descuentos (CSV).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_promocion</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a <code>cat_promociones</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_plantilla</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK a plantilla del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Num_servicio / Num_totalfinal</td><td class="px-4 py-2">double</td><td class="px-4 py-2">Cargo de servicio y total final.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">contraseña</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Contraseña del boleto (para QR y acceso en línea).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoEvento</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1=Función, 2=Paquete, 3=Abono.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">telefonoWSP</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Teléfono WhatsApp del comprador.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_evento_id</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Identificador externo del evento.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad <code class="font-mono text-base">ctl_detalle_ventasEntity</code> (campos clave para PDF y QR)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">id_venta</td><td class="px-4 py-2">FK a <code>mae_ventas</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_codigoQR</td><td class="px-4 py-2">Código único del asiento para el QR.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cod_svg_seccion</td><td class="px-4 py-2">Código del asiento en el mapa SVG.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_seccion / des_zona</td><td class="px-4 py-2">Nombre de la sección y la zona.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">precio_venta</td><td class="px-4 py-2">Precio del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">valor_descuentoDetalle</td><td class="px-4 py-2">Descuento aplicado a este boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_Servicio / num_Servicio_efectivo / num_Servicio_tarjeta</td><td class="px-4 py-2">Cargo de servicio según método de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoServicio</td><td class="px-4 py-2">1=porcentaje, otro=monto fijo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_plantilla</td><td class="px-4 py-2">Plantilla del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_ImagenEscritorio / des_ImagenCorreo</td><td class="px-4 py-2">Imágenes cabecera y pie del correo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_recinto / dir_recinto / nom_evento</td><td class="px-4 py-2">Nombre/dirección del recinto y nombre del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_tipoEvento / id_tipoVenta</td><td class="px-4 py-2">Tipo de evento y tipo de venta.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Entidad <code class="font-mono text-base">cat_tipo_bloqueoEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">Id_evento</td><td class="px-4 py-2">Evento al que pertenece el bloqueo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Id_recinto</td><td class="px-4 py-2">Recinto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas / secciones / nomSecciones / codSecciones</td><td class="px-4 py-2">IDs, nombres y códigos SVG de secciones bloqueadas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">idBloqueos</td><td class="px-4 py-2">Identificador del bloqueo agrupado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_usuario_modifico</td><td class="px-4 py-2">Usuario que modificó el bloqueo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Stored Procedures principales del módulo</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">SP</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">mae_eventos_taquilla_select_v2(...)</td><td class="px-4 py-2">Eventos habilitados para taquilla filtrados por usuario.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_zonas_recintos_eventos_select_v2(idRecinto, idEvento)</td><td class="px-4 py-2">Zonas activas del recinto para el evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_secciones_zonas_evento_select_v2(idSvg, idRecinto, idEvento)</td><td class="px-4 py-2">Secciones del mapa SVG para el evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">secciones_zonas_vendidos_v2(idEvento, idZona, idSeccion)</td><td class="px-4 py-2">Asientos ocupados en la sección (funciones).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">secciones_zonas_vendidos_paquete_v2(...)</td><td class="px-4 py-2">Asientos ocupados (paquetes/abonos).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">secciones_zonas_vendidos_temp(...)</td><td class="px-4 py-2">Asientos en reserva temporal.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_temp_guardar_v2(...)</td><td class="px-4 py-2">Crea la cabecera de reserva temporal; retorna <code>id_ventaTemp</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_temp_guardar_ventas(...)</td><td class="px-4 py-2">Inserta un asiento en la reserva temporal.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_validar_evento_v2(...)</td><td class="px-4 py-2">Verifica que el asiento no haya sido tomado por otro cajero.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_guardar_v_3(...)</td><td class="px-4 py-2">Confirma la venta; retorna <code>id_venta</code> y <code>contraseña</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_guardar_v3(...)</td><td class="px-4 py-2">Inserta el renglón de detalle de venta definitivo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_lista_guardar(...)</td><td class="px-4 py-2">Venta de lista libre (sin mapa de asientos).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_temp_cancelar(id_venta, id_usuario)</td><td class="px-4 py-2">Libera una reserva temporal.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_select_v3J(@id_venta, @id_tipoImprecion)</td><td class="px-4 py-2">Obtiene el detalle de la venta para generar el PDF.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_evento_plantillas_select(id_evento, id_plantilla)</td><td class="px-4 py-2">Configuración gráfica de la plantilla del boleto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas_terminadas_consultar_v2(...)</td><td class="px-4 py-2">Secciones agotadas (funciones).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">zonas_bloqueos_consultar(...)</td><td class="px-4 py-2">Asientos bloqueados de la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_guardar_v2(...)</td><td class="px-4 py-2">Registra un bloqueo (función).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_guardar_paquetes_v2(...)</td><td class="px-4 py-2">Registra un bloqueo (paquete).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_select(...)</td><td class="px-4 py-2">Lista bloqueos activos de la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_bloqueos_seccion_actualizar(...)</td><td class="px-4 py-2">Actualiza un bloqueo existente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_descuentos_evento_taquilla(...)</td><td class="px-4 py-2">Descuentos aplicables en taquilla para la sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_evento_taquilla_v2(...)</td><td class="px-4 py-2">Promociones activas en taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_promociones_por_evento_taquilla(id_evento)</td><td class="px-4 py-2">Promociones del evento (todas las secciones).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_disponibilidadEventoSecciones_select(evento_id)</td><td class="px-4 py-2">Disponibilidad por sección para el panel de taquilla.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_funciones_evento_select_ventas(id_evento)</td><td class="px-4 py-2">Funciones (fechas/horarios) del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_eventos_paquete_select(id_evento_padre)</td><td class="px-4 py-2">Sub-eventos de un paquete.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_usuario_permisos_select(id_usuario)</td><td class="px-4 py-2">Permisos del cajero.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-700 text-sm">
+            <tr><td class="px-4 py-2">Asiento tomado entre la selección y la confirmación</td><td class="px-4 py-2"><code>Mae_ventas_validar_Asientos</code> detecta el conflicto antes de guardar; el JS debe informar al cajero y volver a cargar el mapa.</td></tr>
+            <tr><td class="px-4 py-2">Cajero abandona la sesión sin confirmar</td><td class="px-4 py-2">Los registros en tablas temporales quedan pendientes hasta que <code>cancelar_venta_temp</code> los libere.</td></tr>
+            <tr><td class="px-4 py-2"><code>num_enviarBoletos == 0</code></td><td class="px-4 py-2">La venta se registra pero no se genera ni envía el PDF; el cajero puede reimprimirlo después con <code>ver_Boleto</code>.</td></tr>
+            <tr><td class="px-4 py-2">Evento de tipo paquete (<code>id_tipoEvento == 2</code>)</td><td class="px-4 py-2"><code>secciones_ven</code>, <code>zonas_terminadas</code> y los SP de bloqueo usan variantes <code>_paquete_v2</code>; <code>ctl_eventos_paquete_select</code> provee los sub-eventos.</td></tr>
+            <tr><td class="px-4 py-2">Evento de tipo abono (<code>id_tipoEvento == 3</code>)</td><td class="px-4 py-2">Mismo tratamiento que paquete para la consulta de asientos vendidos.</td></tr>
+            <tr><td class="px-4 py-2">Plantilla tipo karnet vertical (<code>tipoBoleto_id == 3</code> o <code>6</code>)</td><td class="px-4 py-2"><code>generarPDF</code> delega a <code>generarPDF_tamaño_karnet_Vertical</code>.</td></tr>
+            <tr><td class="px-4 py-2">Plantilla tipo karnet horizontal (<code>tipoBoleto_id == 7</code> o <code>9</code>)</td><td class="px-4 py-2"><code>generarPDF</code> delega a <code>generarPDF_tamaño_karnet_horizontar</code>.</td></tr>
+            <tr><td class="px-4 py-2"><code>telefonowhatsapp</code> vacío pero <code>telefonowhatsappB</code> tiene valor</td><td class="px-4 py-2">El code-behind asigna <code>telefonowhatsapp = telefonowhatsappB</code> antes de llamar a la Facade.</td></tr>
+            <tr><td class="px-4 py-2">Archivo PDF no generado (error en iTextSharp)</td><td class="px-4 py-2"><code>ver_Boleto</code> retorna cadena vacía; <code>Mae_ventas_guardar_detalle</code> no interrumpe la venta (el error se captura en <code>_error</code>).</td></tr>
+            <tr><td class="px-4 py-2">Sesión expirada durante un WebMethod</td><td class="px-4 py-2"><code>HttpContext.Current.Session["datosUsuario"]</code> devuelve <code>null</code>; algunos métodos verifican explícitamente (<code>Guardar_temporales</code>, <code>cancelar_venta_temp</code>) y omiten la operación. Otros no verifican y producirían <code>NullReferenceException</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevo canal de entrega de boleto:</strong> agregar un bloque <code>else if</code> en <code>Mae_ventas_guardar_detalle</code> del code-behind para un canal adicional (p.ej. SMS), invocando el nuevo método de Facade correspondiente.</li>
+        <li><strong>Nuevos tipos de plantilla de boleto:</strong> agregar una rama <code>else if</code> en <code>generarPDF</code> (<code>Mae_ventasBO</code>) que detecte el nuevo <code>tipoBoleto_id</code> y delegue al nuevo método generador.</li>
+        <li><strong>Nuevos tipos de evento:</strong> ampliar las condiciones <code>id_tipoEvento == 1/2/3</code> en los BO de secciones y bloqueos para un cuarto tipo sin modificar la interfaz de los WebMethods.</li>
+        <li><strong>Validación adicional de asientos:</strong> la llamada a <code>Mae_ventas_validar_Asientos</code> puede enriquecerse con más condiciones de negocio (límite de boletos por cliente, aforo de zona) extendiendo el SP <code>mae_ventas_validar_evento_v2</code>.</li>
+        <li><strong>Permisos de taquilla granulares:</strong> <code>ctl_usuario_permisos_select</code> ya devuelve la lista de permisos; el JS de <code>vista1.44.js</code> puede consumirla para habilitar/deshabilitar operaciones de bloqueo o descuento según perfil del cajero.</li>
+        <li><strong>Impresión directa (QZ Tray):</strong> el módulo ya incluye <code>qz.js</code>, <code>jsrsasign-all-min.js</code> y <code>sign-message.js</code>; la integración con impresoras térmicas está lista para activarse configurando el certificado RSA en <code>sign-message.js</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Taquilla (Venta Presencial) — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

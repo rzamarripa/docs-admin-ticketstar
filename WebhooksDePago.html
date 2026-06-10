@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Webhooks de Pago · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Webhooks de Pago</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Recepción de notificaciones HTTP POST de los procesadores de pago en línea
+        (Conekta, NetPay, Aplazo, KueskiPay) por el proyecto <code class="bg-white/10 px-1 rounded">webhook2/</code>,
+        su persistencia en MySQL y el disparo del envío de boletos al comprador.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET MVC + WebAPI</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Conekta · NetPay · Aplazo · KueskiPay</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 font-semibold text-slate-500">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+      <a href="#comparativa" class="hover:text-sky-600">8. Comparativa</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Recibir las notificaciones HTTP POST que envían los procesadores de pago externos
+        cuando una transacción cambia de estado (pagada, vencida, aprobada). El módulo:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Acepta el cuerpo JSON crudo del procesador.</li>
+        <li>Persiste el JSON raw y/o los campos relevantes en tablas de control MySQL vía stored procedures.</li>
+        <li>Deserializa el payload a la entidad de transacción correspondiente.</li>
+        <li>Si el estado indica pago exitoso, llama a <code class="bg-slate-200 px-1 rounded">Facade</code> para completar la venta:
+          cierra el pedido en la base de datos (<code class="bg-slate-200 px-1 rounded">mae_ventas_web_guardar_*</code>) y envía
+          el boleto en PDF al correo del comprador (<code class="bg-slate-200 px-1 rounded">enviar_Boleto</code>).</li>
+        <li>Si el estado indica vencimiento/rechazo, actualiza el registro de pago pendiente.</li>
+        <li>Retorna siempre HTTP 200 al procesador para evitar reintentos innecesarios.</li>
+      </ol>
+      <p class="mt-4">
+        El proyecto es una aplicación <strong>ASP.NET MVC + WebAPI (.NET 4.7.2)</strong> independiente
+        del panel de administración (<code class="bg-slate-200 px-1 rounded">Proyecto/</code>), pero comparte los ensamblados
+        <code class="bg-slate-200 px-1 rounded">componentes/Entity</code>, <code class="bg-slate-200 px-1 rounded">componentes/mobileBO</code> y <code class="bg-slate-200 px-1 rounded">componentes/mobileDAL</code>.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/Global.asax.cs</td>
+              <td class="px-4 py-2">Infraestructura</td>
+              <td class="px-4 py-2"><code>Application_Start</code> carga cadenas de conexión en <code>Application["conexiones"]</code> vía <code>LlenaConexion()</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/App_Start/WebApiConfig.cs</td>
+              <td class="px-4 py-2">Infraestructura</td>
+              <td class="px-4 py-2">Registra la ruta WebAPI <code>api/{controller}/{id}</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/App_Start/RouteConfig.cs</td>
+              <td class="px-4 py-2">Infraestructura</td>
+              <td class="px-4 py-2">Registra la ruta MVC por defecto.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/Controllers/ordenesConektaController.cs</td>
+              <td class="px-4 py-2">Controller (WebAPI)</td>
+              <td class="px-4 py-2">Recibe POST de Conekta; persiste JSON; completa venta o marca vencimiento.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/Controllers/ordenesNetPayController.cs</td>
+              <td class="px-4 py-2">Controller (WebAPI)</td>
+              <td class="px-4 py-2">Recibe POST de NetPay (tarjeta, OXXO, referencia CEP); persiste sesión y transacción; completa venta.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/Controllers/ordenesAplazoController.cs</td>
+              <td class="px-4 py-2">Controller (WebAPI)</td>
+              <td class="px-4 py-2">Recibe POST de Aplazo; si estado <code>Activo</code>, completa venta.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">webhook2/Controllers/ordeneskueskiController.cs</td>
+              <td class="px-4 py-2">Controller (WebAPI)</td>
+              <td class="px-4 py-2">Recibe POST de KueskiPay; si estado <code>approved</code>, completa venta; responde con header <code>Authorization</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/ordenConektaEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2">Jerarquía de clases <code>ordenConecktaWebhook</code>, <code>Dataconecta</code>, <code>Objeto</code>, <code>Charges</code>, <code>PaymentMethod</code>, <code>Channel</code>, <code>WebhookLog</code>, <code>LineItems</code>, <code>Datum</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/ordenAplazoEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2"><code>ordenAplazoEntity</code> (<code>status</code>, <code>loanId</code>, <code>cartId</code>, <code>merchantId</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/ordenkueskiEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2"><code>ordenkueskiEntity</code> (<code>payment_id</code>, <code>order_id</code>, <code>status</code>, <code>status_reason</code>, <code>sandbox</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/ctl_transactionNetPayEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2"><code>ctl_transactionNetPayEntity</code> (evento NetPay: <code>Event</code>, <code>type</code>, <code>createdAt</code>, <code>data</code>).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/ctl_transactionReferenciaNetPayEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2"><code>ctl_transactionReferenciaNetPayEntity</code> (pago por referencia CEP; extiende con <code>Data.merchantReferenceCode</code>, <code>sessionId</code>, etc.).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/sessionEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2"><code>ctl_sessionNetPayEntity</code> (sesión checkout NetPay) y <code>ctl_sessionDetalleNetPayEntity</code> (items).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/Entity/datos_transactionNetPayEntity.cs</td>
+              <td class="px-4 py-2">Entity</td>
+              <td class="px-4 py-2"><code>datos_transactionNetPayEntity</code> (campos de la transacción: <code>sessionId</code>, <code>transactionId</code>, <code>amount</code>, <code>status</code>, <code>cardHolderName</code>, <code>lastFourDigits</code>, etc.).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/mobileBO/Facade.cs</td>
+              <td class="px-4 py-2">BO (fachada)</td>
+              <td class="px-4 py-2">Expone <code>respuestas_conekta</code>, <code>actualiza_pagos_pendientes</code>, <code>GuardarRespuestaconeckta</code>, <code>enviar_Boleto</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/mobileBO/Mae_ventasBO.cs</td>
+              <td class="px-4 py-2">BO</td>
+              <td class="px-4 py-2">Implementa <code>respuestas_conektaBO</code>, <code>actualiza_pagos_pendientesBO</code>, <code>GuardarRespuestaconeckta</code>, <code>enviar_Boleto</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">componentes/mobileDAL/Mae_ventasDAL.cs</td>
+              <td class="px-4 py-2">DAL</td>
+              <td class="px-4 py-2"><code>respuestas_conektaDAL</code>, <code>actualiza_pagos_pendientesDAL</code>, <code>GuardarRespuestaconeckta</code> — ejecución de SPs MySQL.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Conekta — pago exitoso</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Procesador Conekta
+  │  POST webhook2/api/ordenesConekta   (JSON del evento)
+  ▼
+[Controller] ordenesConektaController.Index()
+  │  Lee Request.InputStream → string json
+  │  CALL ctl_Jsonguardar_conekta(json)    [MySQL directo en controller]
+  │  JsonConvert.DeserializeObject → ordenConecktaWebhook orden
+  │  orden == null | datos incompletos → HTTP 200 (guard)
+  │  channel.checkout_request_type == "PaymentLink" → HTTP 200 (excluido)
+  │  Facade.GuardarRespuestaconeckta(orden, ...)
+  │    └─ [BO] Mae_ventasBO.GuardarRespuestaconeckta
+  │         └─ [DAL] Mae_ventasDAL.GuardarRespuestaconeckta
+  │              CALL respuesta_orden_coneckta_guardar(campos_orden...)
+  │              CALL webhook_logs_coneckta_guardar(id_orden, log...)   [por cada log]
+  │              CALL line_items_data_coneckta_guardar(id_orden, item...) [por cada item]
+  │
+  ├─ payment_status == "paid"
+  │    Facade.respuestas_conekta(checkout_id, order_id, "paid", 1, ...)
+  │      └─ [BO] respuestas_conektaBO → [DAL] CALL sp_respuestas_conekta(...)
+  │           Retorna List&lt;Mae_ventasEntity&gt; con Id_venta y Des_correoEnvioBoletos
+  │           Por cada venta: Facade.enviar_Boleto(correo, ..., id_venta, ...)
+  │             └─ [BO] Mae_ventasBO.enviar_Boleto  → genera QR + PDF + envía correo
+  │
+  ├─ payment_status == "expired"
+  │    Facade.actualiza_pagos_pendientes(order_id, "expired", ...)
+  │      └─ [BO] actualiza_pagos_pendientesBO → [DAL] CALL sp_actualiza_pagos_pendientes(...)
+  │
+  └─ return HTTP 200</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 NetPay — pago por tarjeta / link (sessionLink.paid)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Procesador NetPay
+  │  POST webhook2/api/ordenesNetPay   (JSON del evento)
+  ▼
+[Controller] ordenesNetPayController.ViberProcess()
+  │  Lee Request.InputStream → jsonText
+  │  JsonConvert.DeserializeObject → ctl_transactionNetPayEntity net
+  │
+  ├─ net.Event == "cep.paid"
+  │    Deserializa → ctl_transactionReferenciaNetPayEntity
+  │    CALL ctl_transactionReferenciaNetPay_guardar(sessionId, Event, type, createdAt,
+  │         transactionId, reference, merchantReferenceCode, transactionType,
+  │         transactionStatus, durationInDays, amount)
+  │    Retorna id de registro; id_venta y correo permanecen en 0/""
+  │
+  └─ net.Event != "cep.paid"
+       CALL ctl_transactionNetPay_guardar(Event, type, createdAt, referencia,
+            transactionId, amount, status, cardHolderName, lastFourDigits,
+            bankName, responseCode, procRetMsg, customerEmail, cartType,
+            cardNature, authDate, authCode, orderId)
+       Retorna id de registro
+  │
+  ├─ net.Event == "oxxopay.paid"
+  │    referencia = net.data.merchantRefCode;  p_idtipoventa = 6
+  │    CALL mae_ventas_web_guardar_NetPay(merchantRefCode, 6) → id_venta, correo
+  │    CALL ctl_Jsonguardar_NetPay(jsonText)
+  │    Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)
+  │
+  └─ net.Event en {"sessionLink.paid", "cep.paid"} (rama else)
+       GET URL_checkout/v3/checkout/session/{sessionId} (TLS 1.2)
+         → ctl_sessionNetPayEntity seccion
+       Si Event != "cep.paid":
+         CALL ctl_sessionNetPay_guardar(SessionId, SuccessUrl, CancelUrl, ...)
+         Por cada DisplayItem: CALL ctl_sessionDetalleNetPay_guardar(...)
+       Si Event en {"sessionLink.paid","cep.paid"}:
+         p_idtipoventa = 2 (sessionLink) o 6 (cep)
+         CALL mae_ventas_web_guardar_NetPay(MerchantRefCode, p_idtipoventa) → id_venta, correo
+       CALL ctl_Jsonguardar_NetPay(jsonText)
+       Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)
+  │
+  [catch Exception]
+    CALL ctl_ErroresNetPayGuardar(e.Message)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Aplazo</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Procesador Aplazo
+  │  POST webhook2/api/ordenesAplazo   (JSON del evento)
+  ▼
+[Controller] ordenesAplazoController.Index()
+  │  Lee Request.InputStream → jsonText
+  │  JsonConvert.DeserializeObject → ordenAplazoEntity net
+  │
+  ├─ net.status == "Activo"
+  │    p_idtipoventa = 13
+  │    CALL mae_ventas_web_guardar_Aplazo(cartId, 13) → id_venta, correo
+  │
+  CALL ctl_Jsonguardar_NetPay(jsonText)   [guarda JSON en tabla compartida]
+  │
+  ├─ net.status == "Activo"
+  │    Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)
+  │
+  [catch Exception]
+    CALL ctl_ErroresNetPayGuardar(e.Message)
+  │
+  return HTTP 200</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 KueskiPay</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Procesador KueskiPay
+  │  POST webhook2/api/ordeneskueski   (JSON del evento)
+  ▼
+[Controller] ordeneskueskiController.Index()
+  │  Fuerza TLS 1.2; lee Authorization header
+  │  Lee Request.InputStream → jsonText
+  │  JsonConvert.DeserializeObject → ordenkueskiEntity net
+  │
+  ├─ net.status == "approved"
+  │    p_idtipoventa = 14
+  │    CALL mae_ventas_web_guardar_kueski(order_id, 14) → id_venta, correo
+  │
+  CALL ctl_Jsonguardar_NetPay(jsonText)
+  │
+  ├─ net.status == "approved"
+  │    Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)
+  │
+  [catch Exception]
+    CALL ctl_ErroresNetPayGuardar(e.Message)
+  │
+  Lee AppSettings["keypublicakueskipay"]
+  Agrega header Response["Authorization"] = key
+  return resultEntity { status = "accept" }  (HTTP 200)</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Los controllers de este proyecto son <code>ApiController</code> (WebAPI). No existe sesión de
+        usuario ni autenticación de Forms; los endpoints son públicos para los procesadores
+        externos. La capa BO/DAL sigue el patrón estándar <code>ref string _error, ref int _numeroError</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa Controller (webhook2)</h3>
+
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ordenesConektaController.Index()</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>webhook2/Controllers/ordenesConektaController.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Firma:</strong> <code>[HttpPost] public ActionResult Index()</code></p>
+          <p class="mt-1 text-sm"><strong>Ruta WebAPI:</strong> <code>POST api/ordenesConekta</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno en firma; el cuerpo JSON llega vía <code>HttpContext.Current.Request.InputStream</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>ActionResult</code> — siempre <code>HttpStatusCodeResult(HttpStatusCode.OK)</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>Facade _F</code>.</li>
+            <li>Posiciona el stream al inicio; lee todo el cuerpo como <code>string json</code>.</li>
+            <li>Abre <code>MySqlConnection</code> directo; ejecuta <code>CALL ctl_Jsonguardar_conekta(json)</code> (persist raw JSON).</li>
+            <li>Deserializa <code>json</code> → <code>Entity.ordenConecktaWebhook orden</code> via <code>JsonConvert.DeserializeObject</code>.</li>
+            <li><strong>Guard 1:</strong> si <code>orden</code>, <code>orden.data</code>, <code>orden.data.@object.charges</code> o <code>payment_status</code> son null → return HTTP 200.</li>
+            <li><strong>Guard 2:</strong> si <code>channel.checkout_request_type == "PaymentLink"</code> → return HTTP 200 (links de pago OXXO excluidos de este flujo).</li>
+            <li><code>_F.GuardarRespuestaconeckta(orden, ...)</code> — persiste los campos estructurados del evento.</li>
+            <li>Si <code>payment_status == "paid"</code> → <code>_F.respuestas_conekta(orden.id, orden.data.@object.id, "paid", 1, ...)</code>.</li>
+            <li>Si <code>payment_status == "expired"</code> → <code>_F.actualiza_pagos_pendientes(orden.data.@object.id, "expired", ...)</code>.</li>
+            <li>return HTTP 200.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> registro en tablas de control Conekta; cierre de venta en <code>mae_ventas</code> y envío de boleto al comprador cuando <code>paid</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ordenesNetPayController.ViberProcess()</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>webhook2/Controllers/ordenesNetPayController.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Firma:</strong> <code>[AcceptVerbs("Get","Post")] public void ViberProcess()</code></p>
+          <p class="mt-1 text-sm"><strong>Ruta WebAPI:</strong> <code>POST api/ordenesNetPay</code> (acción <code>ViberProcess</code> — nombre histórico del endpoint).</p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno en firma; cuerpo JSON vía <code>Request.InputStream</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Request.InputStream</code> → <code>jsonText</code>.</li>
+            <li>Deserializa → <code>Entity.ctl_transactionNetPayEntity net</code>.</li>
+            <li><strong>Rama CEP (<code>net.Event == "cep.paid"</code>):</strong> deserializa → <code>ctl_transactionReferenciaNetPayEntity</code>; ejecuta <code>CALL ctl_transactionReferenciaNetPay_guardar(...)</code>.</li>
+            <li><strong>Rama general (<code>net.Event != "cep.paid"</code>):</strong> determina referencia (merchantRefCode u oxxopay, sessionId si no); ejecuta <code>CALL ctl_transactionNetPay_guardar(...)</code>.</li>
+            <li><strong>Rama OXXO (<code>net.Event == "oxxopay.paid"</code>):</strong> <code>p_idtipoventa = 6</code>; ejecuta <code>CALL mae_ventas_web_guardar_NetPay(merchantRefCode, 6)</code>; <code>CALL ctl_Jsonguardar_NetPay(jsonText)</code>; <code>Facade.enviar_Boleto(...)</code>.</li>
+            <li><strong>Rama sesión/link (<code>net.Event != "oxxopay.paid"</code>):</strong> activa TLS 1.2; GET a URL_checkout para obtener sesión; persiste sesión e ítems; si evento implica pago: <code>mae_ventas_web_guardar_NetPay</code> y <code>enviar_Boleto</code>.</li>
+            <li><strong>Catch:</strong> ejecuta <code>CALL ctl_ErroresNetPayGuardar(e.Message)</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> registro de transacción/sesión/detalles; cierre de venta; envío de boleto cuando el evento indica pago completado.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ordenesAplazoController.Index()</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>webhook2/Controllers/ordenesAplazoController.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Firma:</strong> <code>[HttpPost] public ActionResult Index()</code></p>
+          <p class="mt-1 text-sm"><strong>Ruta WebAPI:</strong> <code>POST api/ordenesAplazo</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno en firma; cuerpo JSON vía <code>Request.InputStream</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>ActionResult</code> — siempre <code>HttpStatusCodeResult(HttpStatusCode.OK)</code>.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Request.InputStream</code> → <code>jsonText</code>.</li>
+            <li>Deserializa → <code>Entity.ordenAplazoEntity net</code>.</li>
+            <li>Si <code>net.status == "Activo"</code>: <code>p_idtipoventa = 13</code>; ejecuta <code>CALL mae_ventas_web_guardar_Aplazo(cartId, 13)</code> → lee <code>id_venta</code> y <code>correo</code>.</li>
+            <li>Ejecuta <code>CALL ctl_Jsonguardar_NetPay(jsonText)</code> (tabla compartida de log JSON).</li>
+            <li>Si <code>net.status == "Activo"</code>: <code>Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)</code>.</li>
+            <li><strong>Catch:</strong> <code>CALL ctl_ErroresNetPayGuardar(e.Message)</code>.</li>
+            <li>return HTTP 200.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> registro de JSON; cierre de venta con tipo 13 (Aplazo); envío de boleto cuando <code>status == "Activo"</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ordeneskueskiController.Index()</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>webhook2/Controllers/ordeneskueskiController.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Firma:</strong> <code>[HttpPost] public resultEntity Index()</code></p>
+          <p class="mt-1 text-sm"><strong>Ruta WebAPI:</strong> <code>POST api/ordeneskueski</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno en firma; cuerpo JSON vía <code>Request.InputStream</code>. Lee además <code>Request.Headers["Authorization"]</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>resultEntity { status:string }</code> — siempre <code>{ status: "accept" }</code> con HTTP 200.</p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo paso a paso:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Fuerza <code>ServicePointManager.SecurityProtocol = Tls12</code>.</li>
+            <li>Lee header <code>Authorization</code> (almacenado para referencia; no se valida en este flujo).</li>
+            <li>Lee <code>Request.InputStream</code> → <code>jsonText</code>.</li>
+            <li>Deserializa → <code>Entity.ordenkueskiEntity net</code>.</li>
+            <li>Si <code>net.status == "approved"</code>: <code>p_idtipoventa = 14</code>; ejecuta <code>CALL mae_ventas_web_guardar_kueski(order_id, 14)</code> → lee <code>id_venta</code> y <code>correo</code>.</li>
+            <li>Ejecuta <code>CALL ctl_Jsonguardar_NetPay(jsonText)</code>.</li>
+            <li>Si <code>net.status == "approved"</code>: <code>Facade.enviar_Boleto(correo, "Confirmacion de Compra", id_venta, ...)</code>.</li>
+            <li><strong>Catch:</strong> <code>CALL ctl_ErroresNetPayGuardar(e.Message)</code>.</li>
+            <li>Lee <code>AppSettings["keypublicakueskipay"]</code>; agrega <code>Response.Headers["Authorization"] = key</code>.</li>
+            <li>return <code>resultEntity { status = "accept" }</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> registro de JSON; cierre de venta con tipo 14 (KueskiPay); envío de boleto cuando <code>approved</code>; responde con header de autenticación requerido por KueskiPay.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.2 Capa BO — <code>Mae_ventasBO</code> y <code>Facade</code> (webhooks)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método Facade → BO</th>
+              <th class="px-4 py-2 font-semibold">Firma (Facade)</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2 font-mono">GuardarRespuestaconeckta</td>
+              <td class="px-4 py-2 font-mono">(ordenConecktaWebhook orden, ref string, ref int)</td>
+              <td class="px-4 py-2">void</td>
+              <td class="px-4 py-2">Persiste los campos estructurados del evento Conekta vía DAL.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">respuestas_conekta</td>
+              <td class="px-4 py-2 font-mono">(string checkout_id, string order_id, string payment_status, int id_tipoImprecion, ref string, ref int)</td>
+              <td class="px-4 py-2">List&lt;Mae_ventasEntity&gt;</td>
+              <td class="px-4 py-2">Cierra la venta con <code>sp_respuestas_conekta</code>; por cada venta retornada llama <code>enviar_Boleto</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">actualiza_pagos_pendientes</td>
+              <td class="px-4 py-2 font-mono">(string order_id, string payment_status, ref string, ref int)</td>
+              <td class="px-4 py-2">List&lt;Mae_ventasEntity&gt;</td>
+              <td class="px-4 py-2">Actualiza el estado del pago pendiente con <code>sp_actualiza_pagos_pendientes</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono">enviar_Boleto</td>
+              <td class="px-4 py-2 font-mono">(string to, string subject, int numVenta, string descuento1, string metodoPago, int id_tipoImprecion, string contraseña, int id_plantilla, ref string, ref int)</td>
+              <td class="px-4 py-2">void</td>
+              <td class="px-4 py-2">Genera QR + PDF del boleto y lo envía por correo al comprador.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Mae_ventasBO.respuestas_conektaBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;Mae_ventasEntity&gt; respuestas_conektaBO(string checkout_id, string order_id, string payment_status, int id_tipoImprecion, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Llama <code>Mae_ventasDAL().respuestas_conektaDAL(checkout_id, order_id, payment_status, ...)</code> → lista de ventas (<code>Id_venta</code>, <code>Des_correoEnvioBoletos</code>).</li>
+            <li>Por cada <code>Mae_ventasEntity</code> en la lista: llama <code>enviar_Boleto(Des_correoEnvioBoletos, "Confirmacion de Compra", Id_venta, "", "EFECTIVO", id_tipoImprecion, "", 0, ...)</code>.</li>
+            <li>Retorna la lista.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Mae_ventasBO.actualiza_pagos_pendientesBO</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal List&lt;Mae_ventasEntity&gt; actualiza_pagos_pendientesBO(string order_id, string payment_status, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> Delega directamente a <code>Mae_ventasDAL().actualiza_pagos_pendientesDAL(...)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Mae_ventasBO.GuardarRespuestaconeckta</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>internal void GuardarRespuestaconeckta(Entity.ordenConecktaWebhook orden, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> Delega directamente a <code>Mae_ventasDAL().GuardarRespuestaconeckta(orden, ...)</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">4.3 Capa DAL — <code>Mae_ventasDAL</code> (métodos de webhooks)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Mae_ventasDAL.respuestas_conektaDAL</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public List&lt;Mae_ventasEntity&gt; respuestas_conektaDAL(string checkout_id, string order_id, string payment_status, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-1 text-sm"><strong>SQL:</strong> <code>CALL sp_respuestas_conekta(checkout_id, order_id, payment_status)</code></p>
+          <p class="mt-2 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Construye query con concatenación de parámetros.</li>
+            <li>Abre <code>MySqlConnection</code>; ejecuta <code>ExecuteReader()</code>.</li>
+            <li>Si hay filas: lee columna 0 (<code>Id_venta: int</code>) y columna 1 (<code>Des_correoEnvioBoletos: string</code>) por cada fila.</li>
+            <li>Retorna <code>List&lt;Mae_ventasEntity&gt;</code>.</li>
+            <li>En catch: <code>_error = _ex.Message; _numeroError = 3;</code> → return null.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Mae_ventasDAL.actualiza_pagos_pendientesDAL</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public List&lt;Mae_ventasEntity&gt; actualiza_pagos_pendientesDAL(string order_id, string payment_status, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-1 text-sm"><strong>SQL:</strong> <code>CALL sp_actualiza_pagos_pendientes(order_id, payment_status)</code></p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Abre conexión; ejecuta <code>ExecuteReader()</code>; cierra; retorna lista vacía (el SP actualiza sin retornar filas de negocio).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">Mae_ventasDAL.GuardarRespuestaconeckta</h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public void GuardarRespuestaconeckta(Entity.ordenConecktaWebhook orden, ref string _error, ref int _numeroError)</code></p>
+          <p class="mt-2 text-sm font-semibold">SQL (secuencia):</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>CALL respuesta_orden_coneckta_guardar(...)</code> — ~46 campos del evento.</li>
+            <li>Por cada <code>WebhookLog</code>: <code>CALL webhook_logs_coneckta_guardar(id_ordenes, log_id, url, failed_attempts, last_http_response_status, ...)</code></li>
+            <li>Por cada <code>LineItems.data</code>: <code>CALL line_items_data_coneckta_guardar(id_ordenes, name, unit_price, quantity, object, id, parent_id)</code></li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> Abre una sola conexión; ejecuta el SP principal; luego recorre las colecciones iterando con <code>ExecuteNonQuery</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidades de transacción</h3>
+
+      <h4 class="mt-4 font-semibold text-slate-800">Entity.ordenConecktaWebhook — raíz del payload Conekta</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID del evento webhook (<code>wh_...</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">type</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Tipo del evento (ej. <code>order.paid</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">livemode</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Modo producción/sandbox.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">webhook_status</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Estado del webhook en Conekta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">created_at</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">Unix timestamp de creación.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">data</td><td class="px-4 py-2 font-mono">Dataconecta</td><td class="px-4 py-2">Contiene <code>@object</code> (la orden) y <code>previous_attributes</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">webhook_logs</td><td class="px-4 py-2 font-mono">List&lt;WebhookLog&gt;</td><td class="px-4 py-2">Historial de intentos de entrega.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-2 text-sm text-slate-600"><code class="bg-slate-200 px-1 rounded">Dataconecta.@object</code> es de tipo <code>Objeto</code> con:
+        <code>id</code>, <code>payment_status</code>, <code>amount</code>, <code>currency</code>, <code>customer_info</code>, <code>charges</code> (lista), <code>line_items</code>, <code>channel</code>.
+        <code>Channel</code> contiene <code>checkout_request_type</code> (discrimina links de pago OXXO: <code>"PaymentLink"</code>).
+      </p>
+
+      <h4 class="mt-6 font-semibold text-slate-800">Entity.ctl_transactionNetPayEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">ID interno.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Event</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Tipo del evento (<code>sessionLink.paid</code>, <code>oxxopay.paid</code>, <code>cep.paid</code>, etc.).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">type</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Categoría del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">createdAt</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Fecha de creación.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">data</td><td class="px-4 py-2 font-mono">datos_transactionNetPayEntity</td><td class="px-4 py-2">Datos de la transacción.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-6 font-semibold text-slate-800">Entity.datos_transactionNetPayEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">sessionId</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID de sesión checkout NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">transactionId</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID de la transacción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">amount</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Monto.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">status</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Estado de la transacción.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cardHolderName</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Nombre del tarjetahabiente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">lastFourDigits</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Últimos 4 dígitos de la tarjeta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">bankName</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Banco emisor.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">merchantRefCode</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Referencia interna del comercio.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">orderId</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID de orden.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">customerEmail</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Correo del comprador.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-6 font-semibold text-slate-800">Entity.ctl_sessionNetPayEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">SessionId</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID de la sesión de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">MerchantRefCode</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Referencia interna — clave de búsqueda de la venta pendiente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">PaymentMethodTypes</td><td class="px-4 py-2 font-mono">string[]</td><td class="px-4 py-2">Métodos de pago habilitados.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">DisplayItems</td><td class="px-4 py-2 font-mono">ctl_sessionDetalleNetPayEntity[]</td><td class="px-4 py-2">Ítems del carrito.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">PaidOut</td><td class="px-4 py-2 font-mono">bool</td><td class="px-4 py-2">Indica si la sesión fue pagada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">SuccessUrl / CancelUrl</td><td class="px-4 py-2 font-mono">Uri</td><td class="px-4 py-2">URLs de redirección.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-6 font-semibold text-slate-800">Entity.ordenAplazoEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">status</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Estado del préstamo Aplazo (<code>"Activo"</code> = aprobado).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cartId</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID del carrito — clave de búsqueda de la venta pendiente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">loanId</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">ID del préstamo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">merchantId</td><td class="px-4 py-2 font-mono">int</td><td class="px-4 py-2">ID del comercio en Aplazo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-6 font-semibold text-slate-800">Entity.ordenkueskiEntity</h4>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Propiedad</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">payment_id</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID del pago KueskiPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">order_id</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">ID de la orden — clave de búsqueda de la venta pendiente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">status</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Estado (<code>"approved"</code> = aprobado).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">status_reason</td><td class="px-4 py-2 font-mono">string</td><td class="px-4 py-2">Razón del estado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">sandbox</td><td class="px-4 py-2 font-mono">bool</td><td class="px-4 py-2">Indica ambiente de pruebas.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-8 text-lg font-semibold text-slate-800">5.2 Stored Procedures</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">Llamado desde</th>
+              <th class="px-4 py-2 font-semibold">Parámetros principales</th>
+              <th class="px-4 py-2 font-semibold">Propósito</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">ctl_Jsonguardar_conekta(json)</td><td class="px-4 py-2"><code>ordenesConektaController</code> (directo)</td><td class="px-4 py-2">JSON crudo</td><td class="px-4 py-2">Persiste el payload raw de Conekta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">respuesta_orden_coneckta_guardar(...)</td><td class="px-4 py-2"><code>Mae_ventasDAL.GuardarRespuestaconeckta</code></td><td class="px-4 py-2">~46 campos del evento</td><td class="px-4 py-2">Persiste los campos estructurados de la orden Conekta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">webhook_logs_coneckta_guardar(...)</td><td class="px-4 py-2"><code>Mae_ventasDAL.GuardarRespuestaconeckta</code></td><td class="px-4 py-2">id_ordenes, log_id, url, failed_attempts, ...</td><td class="px-4 py-2">Persiste cada intento de entrega del webhook.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">line_items_data_coneckta_guardar(...)</td><td class="px-4 py-2"><code>Mae_ventasDAL.GuardarRespuestaconeckta</code></td><td class="px-4 py-2">id_ordenes, name, unit_price, quantity, ...</td><td class="px-4 py-2">Persiste cada ítem de la orden Conekta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">sp_respuestas_conekta(checkout_id, order_id, payment_status)</td><td class="px-4 py-2"><code>Mae_ventasDAL.respuestas_conektaDAL</code></td><td class="px-4 py-2">checkout_id, order_id, payment_status</td><td class="px-4 py-2">Cierra la venta; retorna <code>id_venta</code> y <code>correo</code> por cada boleto a emitir.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">sp_actualiza_pagos_pendientes(order_id, payment_status)</td><td class="px-4 py-2"><code>Mae_ventasDAL.actualiza_pagos_pendientesDAL</code></td><td class="px-4 py-2">order_id, payment_status</td><td class="px-4 py-2">Marca la orden como vencida/rechazada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_transactionNetPay_guardar(...)</td><td class="px-4 py-2"><code>ordenesNetPayController</code> (directo)</td><td class="px-4 py-2">18 campos de la transacción</td><td class="px-4 py-2">Persiste la transacción NetPay (tarjeta u OXXO).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_transactionReferenciaNetPay_guardar(...)</td><td class="px-4 py-2"><code>ordenesNetPayController</code> (directo)</td><td class="px-4 py-2">11 campos de la referencia CEP</td><td class="px-4 py-2">Persiste la transacción NetPay por referencia bancaria (CEP).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_sessionNetPay_guardar(...)</td><td class="px-4 py-2"><code>ordenesNetPayController</code> (directo)</td><td class="px-4 py-2">12 campos de sesión</td><td class="px-4 py-2">Persiste la sesión de checkout NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_sessionDetalleNetPay_guardar(...)</td><td class="px-4 py-2"><code>ordenesNetPayController</code> (directo)</td><td class="px-4 py-2">7 campos por ítem</td><td class="px-4 py-2">Persiste cada ítem de la sesión NetPay.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_web_guardar_NetPay(referencia, p_idtipoventa)</td><td class="px-4 py-2"><code>ordenesNetPayController</code> (directo)</td><td class="px-4 py-2">referencia del carrito, tipo de venta (2=link, 6=OXXO/CEP)</td><td class="px-4 py-2">Busca la venta pendiente por referencia; la cierra; retorna <code>id_venta</code> y <code>correo</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_Jsonguardar_NetPay(jsonText)</td><td class="px-4 py-2">NetPay, Aplazo, KueskiPay controllers (directo)</td><td class="px-4 py-2">JSON crudo</td><td class="px-4 py-2">Persiste el payload raw en tabla compartida.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_web_guardar_Aplazo(cartId, p_idtipoventa)</td><td class="px-4 py-2"><code>ordenesAplazoController</code> (directo)</td><td class="px-4 py-2">cartId del carrito Aplazo, tipo 13</td><td class="px-4 py-2">Cierra la venta Aplazo; retorna <code>id_venta</code> y <code>correo</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_ventas_web_guardar_kueski(order_id, p_idtipoventa)</td><td class="px-4 py-2"><code>ordeneskueskiController</code> (directo)</td><td class="px-4 py-2">order_id de KueskiPay, tipo 14</td><td class="px-4 py-2">Cierra la venta KueskiPay; retorna <code>id_venta</code> y <code>correo</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_ErroresNetPayGuardar(mensaje)</td><td class="px-4 py-2">Todos los controllers (en catch)</td><td class="px-4 py-2">mensaje de excepción</td><td class="px-4 py-2">Registra errores de procesamiento de webhooks.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Tipos de venta (<code>p_idtipoventa</code>) usados en este módulo</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Valor</th><th class="px-4 py-2 font-semibold">Procesador</th><th class="px-4 py-2 font-semibold">Método de pago</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">2</td><td class="px-4 py-2">NetPay</td><td class="px-4 py-2">Link de pago (sesión <code>sessionLink.paid</code>)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">6</td><td class="px-4 py-2">NetPay</td><td class="px-4 py-2">OXXO (<code>oxxopay.paid</code>) o referencia bancaria CEP (<code>cep.paid</code>)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">13</td><td class="px-4 py-2">Aplazo</td><td class="px-4 py-2">Crédito BNPL Aplazo</td></tr>
+            <tr><td class="px-4 py-2 font-mono">14</td><td class="px-4 py-2">KueskiPay</td><td class="px-4 py-2">Crédito BNPL KueskiPay</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-2">Payload Conekta con campos nulos (<code>data</code>, <code>charges</code>, <code>payment_status</code>)</td>
+              <td class="px-4 py-2">Guard inmediato en el controller; retorna HTTP 200 sin procesar.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Evento Conekta de tipo <code>PaymentLink</code> (OXXO vía link)</td>
+              <td class="px-4 py-2">Guard por <code>channel.checkout_request_type</code>; retorna HTTP 200. El flujo OXXO va por NetPay <code>oxxopay.paid</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">NetPay <code>cep.paid</code> — pago por referencia bancaria</td>
+              <td class="px-4 py-2">Se deserializa con <code>ctl_transactionReferenciaNetPayEntity</code> (campos distintos a la transacción estándar); la sesión se obtiene en la rama else posterior.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">NetPay <code>sessionLink.paid</code> — no genera sesión de tipo <code>cep.paid</code></td>
+              <td class="px-4 py-2"><code>ctl_sessionNetPay_guardar</code> se ejecuta; los ítems del carrito se persisten; luego <code>mae_ventas_web_guardar_NetPay</code> con <code>p_idtipoventa=2</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2"><code>mae_ventas_web_guardar_*</code> no retorna filas</td>
+              <td class="px-4 py-2"><code>id_venta</code> permanece en 0 y <code>correo</code> en ""; <code>enviar_Boleto</code> se llama con estos valores. El SP decide internamente si la venta existe.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Excepción durante el procesamiento</td>
+              <td class="px-4 py-2">El controller captura en <code>catch</code>; persiste el mensaje de error con <code>CALL ctl_ErroresNetPayGuardar</code>; no propaga la excepción al procesador (evita reintentos).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">KueskiPay requiere respuesta con header <code>Authorization</code></td>
+              <td class="px-4 py-2">El controller lee <code>AppSettings["keypublicakueskipay"]</code> y agrega el header antes de retornar <code>resultEntity { status="accept" }</code>.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Múltiples ventas en un evento Conekta pagado</td>
+              <td class="px-4 py-2"><code>sp_respuestas_conekta</code> puede retornar múltiples filas; <code>respuestas_conektaBO</code> envía un correo por cada venta.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevo procesador de pago:</strong> crear un <code>ApiController</code> nuevo en <code>webhook2/Controllers/</code> siguiendo el patrón de los existentes (leer stream, deserializar, persistir JSON, llamar SP de cierre, llamar <code>Facade.enviar_Boleto</code>). Agregar la entidad en <code>componentes/Entity/</code>.</li>
+        <li><strong>Nuevo tipo de venta:</strong> asignar un nuevo valor de <code>p_idtipoventa</code> y crear el SP correspondiente <code>mae_ventas_web_guardar_[procesador](referencia, tipo)</code> con la misma firma de retorno (<code>id_venta</code>, <code>correo</code>).</li>
+        <li><strong>Nuevos eventos por procesador:</strong> ampliar el bloque de condiciones (<code>if/else if</code>) en el controller correspondiente para manejar estados adicionales (reembolsos, disputas).</li>
+        <li><strong>Trazabilidad del JSON crudo:</strong> <code>ctl_Jsonguardar_conekta</code> y <code>ctl_Jsonguardar_NetPay</code> almacenan el payload completo; pueden usarse para replay/reprocesamiento manual.</li>
+        <li><strong>Configuración de URL de checkout NetPay:</strong> la URL base se lee de <code>AppSettings["URL_checkout"]</code>, permitiendo cambio sin recompilación.</li>
+      </ol>
+    </section>
+
+    <!-- 8 Comparativa -->
+    <section id="comparativa">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">8. Comparativa de despliegues de webhook</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Aspecto</th>
+              <th class="px-4 py-2 font-semibold"><code>webhook/</code></th>
+              <th class="px-4 py-2 font-semibold"><code>webhook2/</code> (activo)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr>
+              <td class="px-4 py-2">Procesadores cubiertos</td>
+              <td class="px-4 py-2">NetPay (un solo controller)</td>
+              <td class="px-4 py-2">Conekta, NetPay, Aplazo, KueskiPay</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Eventos NetPay soportados</td>
+              <td class="px-4 py-2"><code>sessionLink.paid</code>, <code>cep.paid</code>, eventos generales</td>
+              <td class="px-4 py-2"><code>sessionLink.paid</code>, <code>cep.paid</code>, <code>oxxopay.paid</code>, eventos generales</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">URL checkout NetPay</td>
+              <td class="px-4 py-2">Valor de entorno sandbox embebido</td>
+              <td class="px-4 py-2"><code>AppSettings["URL_checkout"]</code></td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Transacción atómica (BD)</td>
+              <td class="px-4 py-2">Usa <code>MySqlTransaction</code> (commit explícito)</td>
+              <td class="px-4 py-2">Sin transacción explícita</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">SP de referencia CEP</td>
+              <td class="px-4 py-2"><code>CALL ctl_transactionReferenciaNetPay</code> (sin <code>_guardar</code>)</td>
+              <td class="px-4 py-2"><code>CALL ctl_transactionReferenciaNetPay_guardar</code> (con campo <code>sessionId</code> y <code>merchantReferenceCode</code> adicionales)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">SP NetPay guardar JSON</td>
+              <td class="px-4 py-2"><code>ctl_Jsonguardar_NetPay</code> (en bloque de error)</td>
+              <td class="px-4 py-2"><code>ctl_Jsonguardar_NetPay</code> (siempre; fuera del bloque de error)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2">Manejo de errores en BD</td>
+              <td class="px-4 py-2">Guarda error en <code>ctl_Jsonguardar_NetPay</code> (tabla de JSON)</td>
+              <td class="px-4 py-2">Guarda error en <code>ctl_ErroresNetPayGuardar</code> (tabla dedicada)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Webhooks de Pago — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

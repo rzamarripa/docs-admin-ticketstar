@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Capa Entity · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Capa Entity (entidades e infraestructura)</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Documenta el proyecto <code class="bg-white/10 px-1 rounded">componentes/Entity</code>: abstracciones base,
+        convención de POCOs <code class="bg-white/10 px-1 rounded">[Serializable][DataContract]</code>, clases de
+        infraestructura (<code class="bg-white/10 px-1 rounded">Parametros</code>,
+        <code class="bg-white/10 px-1 rounded">Encriptador</code>,
+        <code class="bg-white/10 px-1 rounded">conexionesEntity</code>,
+        <code class="bg-white/10 px-1 rounded">LogController</code>) y la carpeta de interfaces de respuesta
+        <code class="bg-white/10 px-1 rounded">custom/</code>.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Rijndael/AES CBC 128 bits</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato de datos</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        El proyecto <code class="bg-slate-200 px-1 rounded">componentes/Entity</code> es la
+        <strong>capa de datos compartida</strong> de todo el sistema TicketStar. Sus responsabilidades son:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li>Definir los <strong>POCOs</strong> (Plain Old CLR Objects) que representan cada tabla de la base de datos MySQL y que viajan entre las tres capas: UI → BO → DAL → BD.</li>
+        <li>Exponer las <strong>abstracciones base</strong> (<code class="bg-slate-200 px-1 rounded">IEntityBase</code>, <code class="bg-slate-200 px-1 rounded">ICollectionBase</code>) que proveen serialización XML y manejo de borrados diferidos.</li>
+        <li>Proveer la <strong>infraestructura de conexión</strong>: el Singleton <code class="bg-slate-200 px-1 rounded">Parametros</code> (que descifra y expone la cadena de conexión MySQL) y la clase estática <code class="bg-slate-200 px-1 rounded">Encriptador.RijndaelSimple</code> (que realiza el cifrado y descifrado Rijndael/AES).</li>
+        <li>Definir las <strong>interfaces de respuesta WebMethod</strong> en <code class="bg-slate-200 px-1 rounded">custom/</code>: envoltorios que empaquetan <code class="bg-slate-200 px-1 rounded">List&lt;XxxEntity&gt;</code> + <code class="bg-slate-200 px-1 rounded">string error</code> + <code class="bg-slate-200 px-1 rounded">int numeroError</code> para ser serializados a JSON por los <code class="bg-slate-200 px-1 rounded">[WebMethod]</code> de cada módulo.</li>
+        <li>Registrar trazas de excepción a través de <code class="bg-slate-200 px-1 rounded">LogController</code> (Singleton).</li>
+      </ol>
+      <p class="mt-4 text-slate-700">
+        El ensamblado es referenciado directamente por <code class="bg-slate-200 px-1 rounded">componentes/mobileBO</code>,
+        <code class="bg-slate-200 px-1 rounded">componentes/mobileDAL</code>,
+        <code class="bg-slate-200 px-1 rounded">Proyecto/</code> (adminticketstar) y
+        <code class="bg-slate-200 px-1 rounded">webhook2/</code>.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/EntityBase.cs</td><td class="px-4 py-2">Clase abstracta base <code>IEntityBase</code>: <code>ToXml()</code>, <code>HasError</code>, <code>Error</code>, <code>BorrarDetalle()</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ColeccionBase.cs</td><td class="px-4 py-2">Clase abstracta <code>ICollectionBase</code> (extiende <code>CollectionBase</code>): add/remove/borrados diferidos, <code>ToXml()</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ClassEntity.cs</td><td class="px-4 py-2">POCO de ejemplo / plantilla mínima (<code>id:Guid</code>, <code>nombre</code>, <code>apellido</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ClassInterface.cs</td><td class="px-4 py-2">Interfaz de respuesta de ejemplo (<code>datos:List&lt;ClassEntity&gt;</code>, <code>error</code>, <code>numeroError</code>).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/conexionesEntity.cs</td><td class="px-4 py-2">DTO que transporta <code>connectionBD</code>, <code>connectionMySQL</code> y <code>Sistema</code> desde <code>Global.asax</code> a <code>Parametros</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/Parametros.cs</td><td class="px-4 py-2">Singleton thread-safe que expone <code>connectionMySQL</code> (con contraseña descifrada) y <code>connectionBD</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/Parametros.cs (clase Encriptador)</td><td class="px-4 py-2">Clase estática anidada <code>Encriptador.RijndaelSimple</code> con métodos <code>Encriptar</code> y <code>Desencriptar</code> (Rijndael CBC, 128 bits).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/LogController.cs</td><td class="px-4 py-2">Singleton de trazas de excepción: escribe en <code>EventLog</code> + archivo de texto bajo <code>c:\logs</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/custom/ (60 archivos)</td><td class="px-4 py-2">Interfaces de respuesta WebMethod: una por cada entidad de dominio. Patrón uniforme <code>datos + error + numeroError</code>.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/cat_*Entity.cs (34 archivos)</td><td class="px-4 py-2">POCOs de catálogos: datos maestros inmutables (clientes, recintos, perfiles, etc.).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ctl_*Entity.cs (18 archivos)</td><td class="px-4 py-2">POCOs de control: relaciones y transacciones internas (funciones de evento, ventas NetPay, etc.).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/mae_*Entity.cs (4 archivos)</td><td class="px-4 py-2">POCOs maestros del dominio principal: usuarios del sistema, eventos, equipos, ventas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/rpt_*Entity.cs (1 archivo)</td><td class="px-4 py-2">POCO de reporte: proyección de lectura para reportes de ventas.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/sp_*Entity.cs (1 archivo)</td><td class="px-4 py-2">POCO de SP auxiliar: disponibilidad de sección.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">componentes/Entity/ordenConektaEntity.cs (y análogos)</td><td class="px-4 py-2">POCOs de pagos en línea: Conekta, NetPay, Aplazo, KueskiPay. Usados en webhooks.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-sm text-slate-500">Los archivos de <code>bin/</code>, <code>obj/</code> y <code>Properties/</code> son artefactos de compilación y no se documentan.</p>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Ciclo de vida de un POCO — desde la BD hasta la UI</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[MySQL] stored procedure
+  │  retorna filas
+  ▼
+[DAL] MySqlDataReader / MySqlDataAdapter
+  │  mapea columnas → propiedades del Entity (new XxxEntity { id_x = reader.GetInt32(0), ... })
+  ▼
+[BO] valida DataSet con Utilerias_DataSetValido()
+  │  proyecta con LINQ: Tables[0].AsEnumerable().Select(r => new XxxEntity { ... }).ToList()
+  ▼
+[Facade] devuelve List&lt;XxxEntity&gt; al caller
+  ▼
+[WebMethod] empaqueta en XxxEntityInterface { datos = lista, error = "", numeroError = 0 }
+  │  JavaScriptSerializer / JSON.NET serializa a JSON (gracias a [DataContract]/[DataMember])
+  ▼
+[UI JavaScript] recibe JSON, accede a .datos[0].campo</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Arranque del sistema y provisión de la cadena de conexión</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[IIS] inicia el proceso w3wp
+  ▼
+[Global.asax] Application_Start → LlenaConexion()
+  │  lee Web.config → construye conexionesEntity { connectionBD, connectionMySQL, Sistema }
+  │  Application["conexiones"] = conexionesEntity
+  ▼
+[Parametros.GetInstance()] (primera llamada — doble verificación con lock)
+  │  new Parametros() → Recargar()
+  │    lee Application["conexiones"]  →  conexionesEntity
+  │    split connectionMySQL por ';'
+  │    Encriptador.RijndaelSimple.Desencriptar(arreglo[n-3].Substring(9)) → password en claro
+  │    reconstruye cadena con la contraseña descifrada
+  │    this.connectionMySQL = cadena completa y descifrada
+  ▼
+[DAL] new MySqlConnection(Entity.Parametros.GetInstance().connectionMySQL)
+  │  todas las clases DAL acceden aquí
+  ▼
+[MySQL] conexión establecida</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Serialización a XML — IEntityBase.ToXml()</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[Caller] entidad.ToXml()
+  ▼
+[IEntityBase.ToXml]
+  │  XmlSerializer(this.GetType(), XmlRootAttribute)
+  │  StringWriter → Serialize(stringWriter, this)
+  │  Replace("utf-16","utf-8")
+  │  en excepción → LogController.Instance().AgregarMensaje(ex)
+  ▼
+  retorna string XML (utf-8)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Manejo de borrados diferidos — ICollectionBase</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[Caller] coleccion.Remove(elemento)
+  ▼
+[ICollectionBase.Remove]
+  │  si listaBorrados == null → Activator.CreateInstance(this.GetType())
+  │  listaBorrados.Add(elemento)
+  │  List.Remove(elemento)          ← quita del listado principal
+
+[Caller] coleccion.GetDeleted()     ← recupera los borrados para procesarlos en BO/DAL
+[Caller] coleccion.AcceptChanges()  ← limpia listaBorrados tras persistir</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención de la capa: <code>IEntityBase</code> e <code>ICollectionBase</code> son abstracciones de infraestructura
+        heredadas por los POCOs legados. Los POCOs modernos (todos los <code>[DataContract]</code>) no heredan de
+        ellas directamente pero comparten el mismo namespace <code>Entity</code>.
+      </p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Infraestructura base — <code>IEntityBase</code> (<code>EntityBase.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">string ToXml()</h4>
+          <p class="mt-2 text-sm"><strong>Archivo:</strong> <code>componentes/Entity/EntityBase.cs</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> ninguno. <strong>Retorno:</strong> <code>string</code> con la representación XML de la entidad (encoding utf-8).</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Crea <code>XmlSerializer</code> tipado con <code>XmlRootAttribute</code> usando <code>this.GetType()</code>.</li>
+            <li>Serializa <code>this</code> en un <code>StringWriter</code> respaldado por <code>StringBuilder</code>.</li>
+            <li>Reemplaza <code>"utf-16"</code> por <code>"utf-8"</code> en el resultado.</li>
+            <li>En excepción: <code>LogController.Instance().AgregarMensaje(ex)</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> No modifica la entidad. Solo lectura.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void Set()</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>. Cuerpo vacío. Punto de extensión para marcar la entidad como modificada.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">bool HasError &#123; get; set; &#125;</h4>
+          <p class="mt-2 text-sm">Propiedad de transporte de estado de error (campo <code>bool hasError</code>). Usada en flujos legados.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">string Error &#123; get; set; &#125;</h4>
+          <p class="mt-2 text-sm">Propiedad de transporte del mensaje de error. Usada en flujos legados.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void BorrarDetalle(ICollectionBase listaElementos)</h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>listaElementos</code> — colección de detalle a vaciar. <strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Copia la colección a un <code>ArrayList</code>, itera y llama <code>listaElementos.Remove(elemento)</code> en cada uno.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> Vacía la colección de detalle y mueve todos sus elementos a la lista de borrados interna de <code>ICollectionBase</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 Infraestructura base — <code>ICollectionBase</code> (<code>ColeccionBase.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">int Add(IEntityBase entityBase)</h4>
+          <p class="mt-2 text-sm">Delega a <code>List.Add(entityBase)</code>. Retorna el índice en la colección.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void Remove(IEntityBase entityBase)</h4>
+          <p class="mt-2 text-sm"><strong>Algoritmo:</strong> Si <code>listaBorrados == null</code> → <code>Activator.CreateInstance(this.GetType())</code>. Agrega el elemento a <code>listaBorrados</code>; lo quita de <code>List</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void RemoveElementOfList(IEntityBase entityBase)</h4>
+          <p class="mt-2 text-sm">Quita el elemento de <code>List</code> sin agregarlo a <code>listaBorrados</code> (borrado sin diferir).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void Insert(int index, IEntityBase entityBase)</h4>
+          <p class="mt-2 text-sm">Inserta en la posición <code>index</code> de <code>List</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">bool Contains(IEntityBase entityBase)</h4>
+          <p class="mt-2 text-sm">Retorna <code>List.Contains(entityBase)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">ICollectionBase GetDeleted()</h4>
+          <p class="mt-2 text-sm">Retorna <code>listaBorrados</code> (inicializa si es null). Permite al BO/DAL procesar los elementos eliminados.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void AcceptChanges()</h4>
+          <p class="mt-2 text-sm">Limpia <code>listaBorrados</code> (llama <code>Clear()</code>). Se invoca después de persistir las bajas en BD.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">bool HasDeleted()</h4>
+          <p class="mt-2 text-sm">Retorna <code>true</code> si <code>listaBorrados != null &amp;&amp; listaBorrados.Count &gt; 0</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">string ToXml()</h4>
+          <p class="mt-2 text-sm">Análogo a <code>IEntityBase.ToXml()</code> pero aplicado a la colección completa.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void CopyTo(IEntityBase[] array, int index)</h4>
+          <p class="mt-2 text-sm">Copia la lista interna al arreglo destino desde <code>index</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">int IndexOf(IEntityBase entidad)</h4>
+          <p class="mt-2 text-sm">Retorna el índice de <code>entidad</code> en <code>InnerList</code>.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Infraestructura de conexión — <code>Parametros</code> / <code>Encriptador</code> (<code>Parametros.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border-2 border-sky-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">static Parametros GetInstance() <span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded">Singleton thread-safe</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> la instancia única de <code>Parametros</code> (doble verificación con <code>lock</code>).</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Si <code>instance == null</code> → <code>lock(typeof(Parametros))</code>.</li>
+            <li>Segunda verificación <code>instance == null</code> → <code>instance = new Parametros()</code>.</li>
+            <li><code>new Parametros()</code> llama directamente a <code>Recargar()</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> Garantiza una sola instancia por proceso. Las lecturas subsiguientes no adquieren el lock.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void Recargar()</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Comprueba <code>HttpContext.Current.Application["conexiones"] != null</code>.</li>
+            <li>Extrae <code>conexionesEntity</code>.</li>
+            <li>Asigna <code>this.connectionBD = conexion.connectionBD</code> (cadena SQL Server, reservada).</li>
+            <li>Divide <code>conexion.connectionMySQL</code> por <code>';'</code> en un arreglo de partes.</li>
+            <li>Desencripta la contraseña: <code>Encriptador.RijndaelSimple.Desencriptar(arreglo[n-3].Substring(9))</code>.</li>
+            <li>Reconstruye la cadena completa reemplazando la parte índice 3 por <code>"Password=" + passDescifrada + ";"</code>.</li>
+            <li>Asigna <code>this.connectionMySQL = cadena reconstruida</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> Popula <code>connectionMySQL</code> con la contraseña en claro lista para <code>MySqlConnection</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">string connectionMySQL &#123; get; set; &#125;</h4>
+          <p class="mt-2 text-sm">Cadena de conexión MySQL completamente armada (servidor, base de datos, usuario, contraseña descifrada). Usada en todos los DAL: <code>new MySqlConnection(Entity.Parametros.GetInstance().connectionMySQL)</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">string connectionBD &#123; get; set; &#125;</h4>
+          <p class="mt-2 text-sm">Cadena de conexión SQL Server (legado). No se usa en el flujo activo.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">static string Encriptador.RijndaelSimple.Encriptar(string textoQueEncriptaremos)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>string</code> Base64 con el texto cifrado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Delega a la sobrecarga completa con parámetros fijos: passBase, saltValue, hashAlgorithm (MD5), iteraciones, initVector, keySize (128 bits). Usa <code>RijndaelManaged</code> en modo CBC.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">static string Encriptador.RijndaelSimple.Desencriptar(string textoEncriptado)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>string</code> con el texto en claro.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Proceso inverso de <code>Encriptar</code>: mismos parámetros fijos, <code>CreateDecryptor</code>, <code>CryptoStream</code> en modo Read, retorna la cadena UTF-8 descifrada.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.4 DTO de conexión — <code>conexionesEntity</code> (<code>conexionesEntity.cs</code>)</h3>
+      <p class="mt-2 text-sm text-slate-700">Clase <code>[Serializable]</code> simple (sin <code>[DataContract]</code>). Se instancia en <code>Global.asax.LlenaConexion()</code> y se guarda en <code>Application["conexiones"]</code>. Solo transporta datos; no tiene lógica.</p>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Propiedad</th>
+              <th class="px-4 py-2 font-semibold">Tipo</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">connectionBD</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Cadena de conexión SQL Server (legado).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">connectionMySQL</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Cadena de conexión MySQL con la contraseña aún cifrada.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Sistema</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Identificador del sistema (no usado activamente en los DAL).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.5 Registro de excepciones — <code>LogController</code> (<code>LogController.cs</code>)</h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">static LogController Instance()</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> instancia única (Singleton, verificación simple sin lock).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Si <code>instance == null</code> → <code>new LogController()</code>. El constructor crea el directorio <code>c:\logs</code> si no existe y abre un <code>StreamWriter</code> con nombre <code>COMLOG_dd_MM_yyyy___hh_mm_ss.txt</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void AgregarMensaje(string mensaje, bool enviarMail)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm font-semibold">Algoritmo:</p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Compone <code>fechaHora + ":  " + mensaje</code>.</li>
+            <li>Escribe en <code>System.Diagnostics.EventLog</code> (Application / source "Componentes").</li>
+            <li>Escribe en <code>streamLog</code>.</li>
+            <li>Llama <code>SendMail(...)</code> (independientemente del parámetro <code>enviarMail</code>).</li>
+            <li>Flush en <code>finally</code>.</li>
+          </ol>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void AgregarMensaje(Exception exc)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Extrae tipo de excepción y línea del <code>StackTrace</code>; delega a <code>AgregarMensaje(string, bool)</code>.</p>
+          <p class="mt-1 text-sm"><strong>Efectos:</strong> Llamado desde <code>IEntityBase.ToXml()</code> cuando la serialización falla.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">void SendMail(string mensaje, string para, bool attach)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>void</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Construye <code>MailMessage</code> con remitente vacío (configurar en despliegue), subject con timestamp. Si <code>attach == true</code>, adjunta el archivo de log. Envía con <code>SmtpMail.Send</code> (API obsoleta de <code>System.Web.Mail</code>). Captura <code>HttpException</code>.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">bool ChecarFacadeUsuario(string facadeXml, string usuarioXml)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>bool</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> Lee <code>c:\ds.xml</code> en un <code>DataSet</code>, busca con <code>Select("facade='...' and usuario='...'")</code>. Retorna <code>true</code> si hay filas.</p>
+          <p class="mt-1 text-sm"><strong>Nota funcional:</strong> No se invoca desde ningún flujo activo identificado.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.6 POCO de plantilla — <code>ClassEntity</code> / <code>ClassInterface</code></h3>
+      <article class="mt-3 bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+        <p class="text-sm"><code>ClassEntity</code> es el POCO mínimo de referencia con tres propiedades: <code>id:Guid?</code>, <code>nombre:string</code>, <code>apellido:string</code>.</p>
+        <p class="mt-2 text-sm"><code>ClassInterface</code> es la interfaz de respuesta correspondiente: <code>datos:List&lt;ClassEntity&gt;</code>, <code>error:string</code>, <code>numeroError:int</code>.</p>
+        <p class="mt-2 text-sm">Ambas sirven como plantilla para crear nuevos pares Entity/Interface.</p>
+      </article>
+    </section>
+
+    <!-- 5 Contrato de datos -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Patrón POCO — convención <code>[Serializable][DataContract]</code></h3>
+      <p class="mt-2 text-sm text-slate-700">Todo POCO del dominio sigue exactamente este patrón:</p>
+      <pre class="prose-code mt-3 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">namespace Entity
+{
+    [Serializable]
+    [DataContract]
+    public class {prefijo}_{nombre}Entity
+    {
+        [DataMember] public int    id_{nombre}   { get; set; }
+        [DataMember] public string nom_{campo}   { get; set; }
+        [DataMember] public string des_{campo}   { get; set; }
+        [DataMember] public int    opc_{bandera} { get; set; }   // 0/1
+        [DataMember] public DateTime fec_{campo} { get; set; }
+        [DataMember] public string fec_{campo}String { get; set; } // version texto
+    }
+}</pre>
+      <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700 space-y-1">
+        <p><strong>Reglas:</strong></p>
+        <ul class="list-disc list-inside space-y-1 mt-2">
+          <li><code>[Serializable]</code> → permite serialización binaria y XML.</li>
+          <li><code>[DataContract]</code> → habilita la serialización WCF/JSON usada por los <code>[WebMethod]</code>.</li>
+          <li><code>[DataMember]</code> en cada propiedad → es obligatorio para que el serializador la incluya.</li>
+          <li>Solo propiedades auto-implementadas; sin lógica de negocio.</li>
+          <li>Namespace siempre <code>Entity</code> (excepto <code>custom/</code> que usa <code>Entity.custom</code>).</li>
+        </ul>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Prefijos de tabla y su correspondencia con archivos</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Prefijo</th>
+              <th class="px-4 py-2 font-semibold">Significado</th>
+              <th class="px-4 py-2 font-semibold">Cantidad de Entities</th>
+              <th class="px-4 py-2 font-semibold">Ejemplo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_</td><td class="px-4 py-2">Catálogo (datos maestros inmutables)</td><td class="px-4 py-2">34</td><td class="px-4 py-2 font-mono">cat_clientesEntity, cat_recintosEntity</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_</td><td class="px-4 py-2">Control (relaciones, transacciones internas)</td><td class="px-4 py-2">18</td><td class="px-4 py-2 font-mono">ctl_detalle_ventasEntity, ctl_funciones_eventoEntity</td></tr>
+            <tr><td class="px-4 py-2 font-mono">mae_</td><td class="px-4 py-2">Maestro (entidades principales del dominio)</td><td class="px-4 py-2">4</td><td class="px-4 py-2 font-mono">mae_eventosEntity, mae_usuariosistemaEntity</td></tr>
+            <tr><td class="px-4 py-2 font-mono">rpt_</td><td class="px-4 py-2">Reporte (proyección de lectura)</td><td class="px-4 py-2">1</td><td class="px-4 py-2 font-mono">rpt_ventas_selectEntity</td></tr>
+            <tr><td class="px-4 py-2 font-mono">sp_</td><td class="px-4 py-2">SP auxiliar</td><td class="px-4 py-2">1</td><td class="px-4 py-2 font-mono">sp_disponibilidad_seccion_Entity</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Prefijos de propiedades</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Prefijo</th>
+              <th class="px-4 py-2 font-semibold">Tipo C# típico</th>
+              <th class="px-4 py-2 font-semibold">Significado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Identificador / FK</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Descripción / texto libre / URL</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Opción booleana (0 = no, 1 = sí)</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Fecha</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_...String</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Misma fecha como texto formateado</td></tr>
+            <tr><td class="px-4 py-2 font-mono">num_</td><td class="px-4 py-2">int / decimal</td><td class="px-4 py-2">Cantidad / número</td></tr>
+            <tr><td class="px-4 py-2 font-mono">dir_</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Dirección física</td></tr>
+            <tr><td class="px-4 py-2 font-mono">url_</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Enlace URL</td></tr>
+            <tr><td class="px-4 py-2 font-mono">base_</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Imagen en Base64</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Entidades representativas</h3>
+
+      <h4 class="mt-4 font-semibold text-slate-800"><code class="text-sky-700">mae_usuariosistemaEntity</code></h4>
+      <p class="mt-1 text-sm text-slate-600">Representa un usuario del panel de administración.</p>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_usuario</td><td class="px-4 py-2">int</td><td class="px-4 py-2">PK del usuario.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_usuario</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre completo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_user</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre de acceso (login).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_password</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Contraseña (valor cifrado).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_correo</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Correo electrónico.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">fec_registro</td><td class="px-4 py-2">DateTime</td><td class="px-4 py-2">Fecha de alta.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = activo, 0 = inactivo.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_cambioPassword</td><td class="px-4 py-2">int</td><td class="px-4 py-2">1 = el usuario debe cambiar la contraseña en el próximo acceso.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">id_perfil</td><td class="px-4 py-2">int</td><td class="px-4 py-2">FK al perfil de permisos.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">nom_perfil</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Nombre del perfil.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 font-semibold text-slate-800"><code class="text-sky-700">mae_eventosEntity</code></h4>
+      <p class="mt-1 text-sm text-slate-600">Representa un evento en cartelera. Contiene más de 50 propiedades que cubren configuración de venta (taquilla, línea, preventa), fechas de vigencia por canal, imágenes en Base64, cargos de servicio por método de pago y configuración de banners.</p>
+
+      <h4 class="mt-5 font-semibold text-slate-800"><code class="text-sky-700">cat_clientesEntity</code></h4>
+      <p class="mt-1 text-sm text-slate-600">Catálogo de compradores. Campos principales: <code>id_cliente</code>, <code>nom_cliente</code>, <code>apellidos_cliente</code>, <code>des_correo</code>, <code>des_celular</code>, <code>des_rfc</code>, <code>opc_activo</code>. Incluye campos de resumen calculado: <code>compras</code>, <code>boletos</code>, <code>total</code>.</p>
+
+      <h4 class="mt-5 font-semibold text-slate-800"><code class="text-sky-700">cat_recintosEntity</code></h4>
+      <p class="mt-1 text-sm text-slate-600">Recinto donde se celebra el evento. Campos: <code>id_recinto</code>, <code>nom_recinto</code>, <code>des_recinto</code>, <code>dir_recinto</code>, <code>idu_estado</code>, <code>nom_estado</code>, <code>idu_municipio</code>, <code>svg_recinto</code> (mapa SVG), <code>opc_activo</code>.</p>
+
+      <h4 class="mt-5 font-semibold text-slate-800"><code class="text-sky-700">Mae_ventasEntity</code></h4>
+      <p class="mt-1 text-sm text-slate-600">Cabecera de venta. Campos clave: <code>Id_venta</code>, <code>Id_evento</code>, <code>Id_tipoventa</code>, <code>Num_total</code>, <code>Num_asientos</code>, <code>Des_codigoQR</code>, <code>zonas</code>, <code>secciones</code>, <code>precios</code>, <code>id_orden_pago</code>, <code>paymet_status</code>. Transporta también datos del comprador del boleto (<code>nom_cliente_boleto</code>, <code>correo_cliente_boleto</code>, <code>telefono_cliente_boleto</code>).</p>
+
+      <h4 class="mt-5 font-semibold text-slate-800"><code class="text-sky-700">rpt_ventas_selectEntity</code></h4>
+      <p class="mt-1 text-sm text-slate-600">Proyección de lectura para el reporte de ventas. Campos: <code>evento_id</code>, <code>nom_evento</code>, <code>tipo_boleto</code>, <code>des_zona</code>, <code>precio_boleto</code>, <code>total_boletos</code>, <code>total_compra</code>, <code>total_pagar</code>, <code>fecha_evento</code>, <code>fecha_registro</code>.</p>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.5 Patrón de la carpeta <code>custom/</code> — interfaces de respuesta WebMethod</h3>
+      <p class="mt-2 text-sm text-slate-700">Cada módulo expone sus datos a la UI a través de <code>[WebMethod]</code> que retornan un objeto JSON. Para ello se usa una clase de interfaz por entidad, ubicada en <code>componentes/Entity/custom/</code> con namespace <code>Entity.custom</code>:</p>
+      <pre class="prose-code mt-3 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">namespace Entity.custom
+{
+    [Serializable]
+    [DataContract]
+    public class {prefijo}_{nombre}EntityInterface
+    {
+        [DataMember] public List&lt;Entity.{prefijo}_{nombre}Entity&gt; datos { get; set; }
+        [DataMember] public string error      { get; set; }
+        [DataMember] public int    numeroError { get; set; }
+    }
+}</pre>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">datos</td><td class="px-4 py-2">List&lt;XxxEntity&gt;</td><td class="px-4 py-2">Lista de resultados. Null o vacía si hubo error.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">error</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Mensaje de error propagado desde DAL/BO. Vacío si no hay error.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">numeroError</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Código de error: 0 = sin error, 1 = error de negocio, 3 = excepción técnica.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-sm text-slate-600">En <code>custom/</code> hay 60 archivos: uno por cada entidad de dominio. Ejemplos:</p>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Archivo</th><th class="px-4 py-2 font-semibold">Envoltorio de</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs font-mono">
+            <tr><td class="px-4 py-2">mae_eventosEntityInterface.cs</td><td class="px-4 py-2">List&lt;mae_eventosEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2">mae_usuariosistemaEntityInterface.cs</td><td class="px-4 py-2">List&lt;mae_usuariosistemaEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2">Mae_ventasEntityInterface.cs</td><td class="px-4 py-2">List&lt;Mae_ventasEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2">mae_ventasEntityCustomInterface.cs</td><td class="px-4 py-2">List&lt;mae_ventasEntityCustom&gt; (proyección enriquecida de ventas)</td></tr>
+            <tr><td class="px-4 py-2">cat_clientesEntityInterface.cs</td><td class="px-4 py-2">List&lt;cat_clientesEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2">cat_recintosEntityInterface.cs</td><td class="px-4 py-2">List&lt;cat_recintosEntity&gt;</td></tr>
+            <tr><td class="px-4 py-2">usuarioPerfilEntityCuston.cs</td><td class="px-4 py-2 font-sans">POCO propio (no interfaz): navegación del menú por perfil</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="mt-5 font-semibold text-slate-800"><code class="text-sky-700">usuarioPerfilEntityCuston</code></h4>
+      <p class="mt-1 text-sm text-slate-600">POCO especial de <code>custom/</code> que no es una interfaz de respuesta sino una entidad enriquecida de navegación. Se usa en <code>Session["funcionalidades"]</code> y <code>Session["Funcionalidades_hijos"]</code>.</p>
+      <div class="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">id_usuario</td><td class="px-4 py-2">int?</td><td class="px-4 py-2">Usuario al que pertenece la funcionalidad.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">Funcionalidad_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">PK de la funcionalidad/ítem de menú.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_Descripcion</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Etiqueta del ítem de menú.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_UrlLiga</td><td class="px-4 py-2">string</td><td class="px-4 py-2">URL relativa a la que navega el ítem.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_Posicion</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Orden de aparición en el menú.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_icono</td><td class="px-4 py-2">string</td><td class="px-4 py-2">Clase CSS del icono del ítem.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">des_padre</td><td class="px-4 py-2">int</td><td class="px-4 py-2"><code>Funcionalidad_id</code> del nodo padre (0 si es raíz).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">opc_activo</td><td class="px-4 py-2">byte</td><td class="px-4 py-2">1 = visible en el menú.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">sistema_id</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Sistema al que pertenece la funcionalidad.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">Application["conexiones"] es null al construir Parametros</td>
+              <td class="px-4 py-2 text-sm"><code>Recargar()</code> no asigna <code>connectionMySQL</code>; la primera llamada DAL lanza <code>NullReferenceException</code>. Causa típica: <code>Global.asax.LlenaConexion()</code> no se ejecutó (falla de arranque).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">fec_...String vs fec_... desfasados</td>
+              <td class="px-4 py-2 text-sm">Algunos mapeos en DAL solo llenan uno de los dos. El código que consume debe leer el campo correcto según el contexto (fecha para comparación, string para presentación).</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">datos en XxxEntityInterface retorna null</td>
+              <td class="px-4 py-2 text-sm">Ocurre cuando <code>_numeroError == 3</code>: el BO captura la excepción y retorna <code>null</code> sin construir la lista. El JavaScript debe verificar <code>datos != null</code> antes de iterar.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">opc_cambioPassword == 1 en mae_usuariosistemaEntity</td>
+              <td class="px-4 py-2 text-sm">El proveedor de Membership (<code>CustomMember.ValidateUser</code>) retorna <code>false</code> aunque las credenciales sean correctas; el usuario no entra al sistema hasta cambiar la contraseña.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">Entity con más de una fuente de datos</td>
+              <td class="px-4 py-2 text-sm"><code>Mae_ventasEntity</code> incluye campos de cabecera, detalle y datos de boleto en un solo POCO. El SP que se invoca determina qué campos vienen poblados; los no retornados quedan en su valor por defecto de C#.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono text-xs">ToXml() en colección con tipo desconocido</td>
+              <td class="px-4 py-2 text-sm"><code>XmlSerializer</code> lanza excepción si el tipo concreto de la colección no es serializable XML; <code>LogController</code> captura la excepción pero <code>stringBuilder</code> podría estar <code>null</code> → <code>NullReferenceException</code> en el <code>return</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-3 list-decimal list-inside text-slate-700">
+        <li><strong>Nuevos POCOs:</strong> Al crear una nueva tabla en MySQL, agregar <code class="bg-slate-200 px-1 rounded">{prefijo}_{nombre}Entity.cs</code> en <code class="bg-slate-200 px-1 rounded">componentes/Entity/</code> con la plantilla <code>[Serializable][DataContract]</code> y su interfaz en <code>custom/</code>. No es necesario heredar de <code>IEntityBase</code>.</li>
+        <li><strong>Refresco de cadena de conexión en caliente:</strong> <code class="bg-slate-200 px-1 rounded">Parametros.Recargar()</code> es <code>public</code>; puede llamarse desde <code>Global.asax</code> en <code>Application_End</code> o desde un endpoint de administración para refrescar la cadena sin reiniciar el proceso.</li>
+        <li><strong>Campos dobles fecha/string:</strong> La convención <code class="bg-slate-200 px-1 rounded">fec_campoString</code> puede extenderse a cualquier campo numérico que requiera formato localizado; solo es necesario agregar la propiedad extra con sufijo <code>String</code> en el Entity y mapearla en el DAL.</li>
+        <li><strong>Nuevas interfaces de respuesta:</strong> Si un WebMethod necesita retornar múltiples listas, se puede crear una clase en <code class="bg-slate-200 px-1 rounded">custom/</code> con varios campos <code>List&lt;XxxEntity&gt;</code> en lugar de solo <code>datos</code>, siempre que se decoren con <code>[DataMember]</code>.</li>
+        <li><strong>Traza de excepciones:</strong> <code class="bg-slate-200 px-1 rounded">LogController.AgregarMensaje(Exception)</code> puede llamarse desde cualquier punto del sistema; basta con <code>Entity.LogController.Instance().AgregarMensaje(ex)</code>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Capa Entity (entidades e infraestructura) — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>

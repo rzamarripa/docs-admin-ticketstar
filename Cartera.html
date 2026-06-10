@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Técnico — Cartera de Clientes y Cuentas por Cobrar · TicketStar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace','SFMono-Regular','Menlo','monospace'] } } }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    .prose-code { font-feature-settings: "liga" 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-700 text-white">
+    <div class="max-w-5xl mx-auto px-6 py-10">
+      <p class="text-sky-300 font-semibold tracking-wide uppercase text-sm">Manual Técnico · Nivel función</p>
+      <h1 class="text-4xl font-bold mt-2">Módulo: Cartera de Clientes y Cuentas por Cobrar</h1>
+      <p class="mt-3 text-slate-300 max-w-3xl">
+        Administración de la cartera de clientes individuales y de empresas en el sistema TicketStar:
+        registro de clientes, consulta de historial de compras, visualización de créditos pendientes
+        y gestión de anticipos y finiquitos por evento.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs">
+        <span class="bg-white/10 px-3 py-1 rounded-full">ASP.NET WebForms</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">.NET Framework 4.7.2</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">MySQL · Stored Procedures</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Crystal Reports</span>
+        <span class="bg-white/10 px-3 py-1 rounded-full">Audiencia: mantenimiento</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nav -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600">
+      <a href="../index.html" class="hover:text-sky-600 text-slate-400">← Menú</a>
+      <a href="#proposito" class="hover:text-sky-600">1. Propósito</a>
+      <a href="#archivos" class="hover:text-sky-600">2. Archivos</a>
+      <a href="#flujo" class="hover:text-sky-600">3. Flujo</a>
+      <a href="#funciones" class="hover:text-sky-600">4. Funciones</a>
+      <a href="#contrato" class="hover:text-sky-600">5. Contrato / SPs</a>
+      <a href="#casos" class="hover:text-sky-600">6. Casos borde</a>
+      <a href="#extension" class="hover:text-sky-600">7. Extensión</a>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-6 py-10 space-y-12">
+
+    <!-- 1 Propósito -->
+    <section id="proposito">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">1. Propósito</h2>
+      <p class="mt-4">
+        Permite al administrador gestionar el <strong>catálogo de clientes</strong> del sistema de boletería y llevar el
+        control financiero de <strong>cuentas por cobrar</strong> agrupadas por evento y temporada. Las tres pantallas del
+        módulo cubren:
+      </p>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Cartera de Clientes</strong> (<code class="bg-slate-200 px-1 rounded">carteraClientes</code>) — CRUD de clientes individuales; consulta del
+          historial de compras (número de transacciones, boletos adquiridos, créditos, descuentos y total
+          pagado) filtrado por evento y temporada; exportación a Excel y PDF vía Crystal Reports.</li>
+        <li><strong>Cartera de Empresas</strong> (<code class="bg-slate-200 px-1 rounded">carteraEmpresa</code>) — Registro de empresas vinculadas a los clientes;
+          consulta de historial en formato idéntico a carteraClientes.</li>
+        <li><strong>Cartera por Cobrar</strong> (<code class="bg-slate-200 px-1 rounded">casteraporCobrar</code>) — Vista de créditos pendientes de los clientes
+          filtrados por el promotor autenticado; navegación por pasos: resumen de créditos, detalle de cada
+          crédito y listado de abonos.</li>
+      </ol>
+      <p class="mt-4 text-slate-700">
+        Las operaciones de control de anticipos y finiquitos por evento (<code class="bg-slate-200 px-1 rounded">ctl_anticipos_evento</code>,
+        <code class="bg-slate-200 px-1 rounded">ctl_finiquitos_evento</code>) completan el ciclo financiero del evento, registrando pagos parciales a
+        productores y liquidando el contrato al cierre del mismo.
+      </p>
+    </section>
+
+    <!-- 2 Archivos -->
+    <section id="archivos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">2. Tabla de archivos</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Archivo</th>
+              <th class="px-4 py-2 font-semibold">Capa</th>
+              <th class="px-4 py-2 font-semibold">Rol en el módulo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">Proyecto/Principal/carteraClientes/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla de cartera de clientes. Filtros por evento y temporada; tabla de clientes; formulario de alta en pasos (Básico / Laboral / Final); modal de historial.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/carteraClientes/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code>, WebMethods: <code>clientesAdmin_guardar</code>, <code>clientesAdmin_eliminar</code>, <code>clientesAdmin_select</code>, <code>mae_eventos_select</code>, <code>temporadas_select</code>, <code>imprimir_pdf</code>.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/carteraEmpresa/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla de cartera de empresas. Tabla de empresas y modal de historial.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/carteraEmpresa/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code> (estructura mínima; lógica delegada a JavaScript vía <code>js/vista.js</code>).</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/casteraporCobrar/vista.aspx</td><td class="px-4 py-2">UI (WebForms)</td><td class="px-4 py-2 font-sans">Pantalla de créditos por cobrar. Filtro por evento; wizard de 4 pasos; modal de detalle de crédito.</td></tr>
+            <tr><td class="px-4 py-2">Proyecto/Principal/casteraporCobrar/vista.aspx.cs</td><td class="px-4 py-2">UI code-behind</td><td class="px-4 py-2 font-sans"><code>Page_Load</code>, WebMethods: <code>clientesAdmin_select</code>, <code>mae_eventos_select</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/cat_clientesEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de cliente (<code>id_cliente</code>, <code>nom_cliente</code>, <code>des_correo</code>, <code>des_celular</code>, <code>des_direccion</code>, <code>opc_activo</code>, <code>apellidos_cliente</code>, datos laborales, métricas de compra).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/custom/cat_clientesEntityInterface.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">Sobre de respuesta WebMethod: <code>datos:List&lt;cat_clientesEntity&gt;</code>, <code>error:string</code>, <code>numeroError:int</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/ctl_anticipos_eventoEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de anticipo (<code>id_anticipos_evento</code>, <code>id_evento</code>, <code>cantidad</code>, <code>des_comprobante</code>, <code>observacion</code>, <code>id_usuario</code>, <code>nom_evento</code>, <code>fecha_evento</code>, <code>nom_equipo</code>, <code>fecha_registro</code>).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/custom/ctl_anticipos_eventoEntityInterface.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">Sobre de respuesta: <code>datos:List&lt;ctl_anticipos_eventoEntity&gt;</code>, <code>error</code>, <code>numeroError</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/ctl_finiquitos_eventoEntity.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">DTO de finiquito (<code>id_finiquitos_evento</code>, <code>id_evento</code>, conteos de boletos vendidos/duros/cortesía, cantidades, <code>nom_evento</code>, <code>fecha_evento</code>, <code>nom_equipo</code>, <code>pagado</code>).</td></tr>
+            <tr><td class="px-4 py-2">componentes/Entity/custom/ctl_finiquitos_eventoEntityInterface.cs</td><td class="px-4 py-2">Entity</td><td class="px-4 py-2 font-sans">Sobre de respuesta: <code>datos:List&lt;ctl_finiquitos_eventoEntity&gt;</code>, <code>error</code>, <code>numeroError</code>.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/cat_clientesBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de negocio de clientes: guardar, seleccionar (simple y admin), eliminar, detalle de ventas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_anticipos_eventoBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de anticipos: guardar y seleccionar.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/ctl_finiquitos_eventoBO.cs</td><td class="px-4 py-2">BO</td><td class="px-4 py-2 font-sans">Lógica de finiquitos: guardar, marcar como pagado, seleccionar.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/cat_clientesDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a datos de clientes: cinco métodos CRUD + detalle de ventas.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_anticipos_eventoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a datos de anticipos: guardar y seleccionar.</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileDAL/ctl_finiquitos_eventoDAL.cs</td><td class="px-4 py-2">DAL</td><td class="px-4 py-2 font-sans">Acceso a datos de finiquitos: guardar, marcar pagado, seleccionar, reporte (2 SPs).</td></tr>
+            <tr><td class="px-4 py-2">componentes/mobileBO/Facade.cs</td><td class="px-4 py-2">BO (fachada)</td><td class="px-4 py-2 font-sans">Punto de entrada público; expone los métodos de clientes, anticipos y finiquitos hacia la UI.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3 Flujo -->
+    <section id="flujo">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">3. Diagramas de flujo, capa por capa</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">3.1 Consulta de cartera de clientes (camino feliz)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Principal/carteraClientes/vista.aspx
+  ▼
+[UI] carteraClientes.Page_Load
+  │  verifica Session["datosUsuario"] → redirect si null
+  │  (IsPostBack=false: sin inicialización adicional en server)
+  │  JavaScript carga selectores al vuelo:
+  │    PageMethod.mae_eventos_select(id_promotor)
+  │    PageMethod.temporadas_select()
+  ▼
+[WebMethod] mae_eventos_select(id_promotor)
+  │  Facade.mae_eventos_select(1,0,"",0,id_promotor,0)
+  ▼
+[BO] mae_eventosBO.mae_eventos_selectBO(...)
+  ▼
+[DAL] mae_eventosDAL → CALL mae_eventos_select(...)
+  │  DataSet → List&lt;mae_eventosEntity&gt;
+  ▼
+[UI] JavaScript llena &lt;select id="selectEvento"&gt; y &lt;select id="selecTemporada"&gt;
+
+  │  Usuario elige evento y temporada → JavaScript invoca:
+  │    PageMethod.clientesAdmin_select(id_cliente=0, id_evento, id_temporada)
+  ▼
+[WebMethod] clientesAdmin_select(id_cliente, id_evento, id_temporada)
+  │  Facade.cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)
+  ▼
+[BO] cat_clientesBO.cat_clientesAdmin_selectBO(...)
+  │  DAL.cat_clientesAdmin_selectDAL(...) → DataSet
+  │  Utilerias.Utilerias_DataSetValido(_ds)
+  │  LINQ: Tables[0].AsEnumerable().Select(...) → List&lt;cat_clientesEntity&gt;
+  ▼
+[DAL] CALL cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)
+  │  MySqlDataAdapter.Fill(ds) → DataSet
+  ▼
+[UI] WebMethod retorna cat_clientesEntityInterface { datos, error, numeroError }
+     JavaScript renderiza tabla con historial de cada cliente</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.2 Alta de cliente</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] Usuario llena formulario de 3 pasos (Básico → Laboral → Final)
+  │  JavaScript construye objeto cat_clientesEntity con los campos del formulario
+  │  PageMethod.clientesAdmin_guardar(cliente)
+  ▼
+[WebMethod] clientesAdmin_guardar(cat_clientesEntity cliente)
+  │  obtiene id_usuario de Session["datosUsuario"][0].id_usuario
+  │  Facade.cat_clientesAdmin_guardar(cliente, id_usuario)
+  ▼
+[BO] cat_clientesBO.cat_clientesAdmin_guardarBO(cliente, id_usuario)
+  ▼
+[DAL] cat_clientesDAL.cat_clientesAdmin_guardarDAL(cliente, id_usuario)
+  │  CALL cat_clientesAdmin_guardar(id_cliente, nom_cliente, des_correo, des_celular,
+  │       des_direccion, apellidos_cliente, des_cp, des_estado, des_ciudad,
+  │       des_rfc, des_area, des_subarea, num_empleado, id_usuario)
+  │  ExecuteReader → reader.GetInt32(0) → id asignado
+  ▼
+[WebMethod] retorna int (id del cliente registrado)
+[UI] JavaScript avanza al paso "Final" (ÉXITO)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.3 Eliminar cliente</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] JavaScript invoca PageMethod.clientesAdmin_eliminar(id_cliente)
+  ▼
+[WebMethod] clientesAdmin_eliminar(id_cliente)
+  │  id_usuario de Session["datosUsuario"][0].id_usuario
+  │  Facade.cat_clientesAdmin_eliminar(id_cliente, id_usuario)
+  ▼
+[BO] cat_clientesBO.cat_clientesAdmin_eliminarBO(id_cliente, id_usuario)
+  ▼
+[DAL] CALL cat_clientesAdmin_eliminar(id_cliente, id_usuario)
+  │  ExecuteNonQuery → retorna 1 si éxito
+  ▼
+[WebMethod] retorna int (1=ok, 0=error)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.4 Exportación a PDF (Crystal Reports)</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] JavaScript invoca PageMethod.imprimir_pdf(id_cliente, id_temporada, id_evento)
+  ▼
+[WebMethod] imprimir_pdf(id_cliente, id_temporada, id_evento)
+  │  instancia cat_clientesDAL directamente
+  │  DAL.cat_clientesAdmin_selectDAL(id_cliente, id_temporada, id_evento)
+  │  Facade.Utilerias_DataSetValido(DS3)
+  │  DS3.WriteXml("c:\\XML\\CarteraClientes.xml", XmlWriteMode.WriteSchema)
+  │  Session["Nombre_archivo"] = "Lista cartera Clientes"
+  │  Session["DSImpresion"] = DS3
+  │  Session["Ruta"] = "~/Principal/Reportes/ListadoCarteraClientes.rpt"
+  │  retorna 1
+  ▼
+[UI] JavaScript redirige a la página de reporte Crystal Reports con los datos en sesión</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.5 Consulta de cartera por cobrar</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Navegador
+  │  GET Principal/casteraporCobrar/vista.aspx
+  ▼
+[UI] casteraporCobrar.Page_Load
+  │  verifica Session["datosUsuario"] → redirect si null
+  │  JavaScript carga selectores:
+  │    PageMethod.mae_eventos_select(id_promotor)
+  ▼
+[WebMethod] mae_eventos_select(id_promotor)
+  │  verifica Session["datosUsuario"] != null
+  │  Facade.Eventos_promotor_select(id_usuario)
+  ▼
+[BO] mae_eventosBO.Eventos_promotor_selectBO(id_usuario)
+  ▼
+[DAL] CALL Eventos_promotor_select(id_usuario) → List&lt;mae_eventosEntity&gt;
+  ▼
+[UI] JavaScript llena selector de eventos del promotor
+  │  Usuario elige evento → PageMethod.clientesAdmin_select(id_cliente, id_evento, id_temporada)
+  ▼
+[WebMethod] clientesAdmin_select(id_cliente, id_evento, id_temporada)
+  │  Facade.cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)
+  │  (misma cadena que carteraClientes, sección 3.1)
+  ▼
+[UI] JavaScript renderiza wizard de créditos por cobrar</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.6 Guardar anticipo de evento</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">[UI] (otro módulo que usa la Facade) →
+  Facade.ctl_anticipos_evento_guardar(List&lt;anticipo&gt;, id_usuario, rutaImgPlantilla)
+  ▼
+[BO] ctl_anticipos_eventoBO.ctl_anticipos_evento_guardarBO(anticipo, id_usuario)
+  │  (rutaImgPlantilla se recibe en Facade pero no se propaga al BO en esta versión)
+  ▼
+[DAL] ctl_anticipos_eventoDAL.ctl_anticipos_evento_guardarDAL(anticipo, id_usuario)
+  │  CALL ctl_anticipos_evento_guardar(id_anticipos_evento, id_evento, cantidad,
+  │       des_comprobante, observacion, id_usuario)
+  │  ExecuteReader → reader.GetInt32(0) → id asignado
+  ▼
+  retorna int (id del anticipo)</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.7 Consultar anticipos por evento</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Facade.ctl_anticipos_evento_select(id_anticipos_evento, id_eventos)
+  ▼
+[BO] ctl_anticipos_eventoBO.ctl_anticipos_evento_selectBO(...)
+  │  DAL → DataSet
+  │  Utilerias.Utilerias_DataSetValido(_ds)
+  │  LINQ: mapea id_anticipos_evento, id_evento, cantidad, des_comprobante,
+  │         observacion, nom_evento, fec_registro→fecha_evento, nom_equipo
+  ▼
+  retorna List&lt;ctl_anticipos_eventoEntity&gt;</pre>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">3.8 Finiquito de evento</h3>
+      <pre class="prose-code mt-2 bg-slate-900 text-slate-100 text-xs leading-relaxed rounded-lg p-4 overflow-x-auto">Facade.ctl_finiquitos_evento_guardar(List&lt;finiquito&gt;, id_usuario)
+  ▼
+[BO] ctl_finiquitos_eventoBO.ctl_finiquitos_evento_guardarBO(finiquito, id_usuario)
+  ▼
+[DAL] CALL ctl_finiquitos_evento_guardar(id_finiquitos_evento, id_evento,
+       bol_vendidos_impresos, bol_duro, bol_cortesia, id_usuario,
+       cant_bol_vendidos_impresos, cant_bol_duro, cant_bol_cortesia)
+  │  ExecuteReader → reader.GetInt32(0) → id
+
+Facade.finiquito_evento_pagado_guardar(id_usuario, id_evento)
+  ▼
+[BO] ctl_finiquitos_eventoBO.finiquito_evento_pagado_guardarBO(id_usuario, id_evento)
+  ▼
+[DAL] CALL ctl_finiquitos_evento_pagado(id_evento, id_usuario)
+  │  ExecuteReader → reader.GetInt32(0)
+  ▼
+  retorna int (confirmación de pago registrado)</pre>
+    </section>
+
+    <!-- 4 Funciones -->
+    <section id="funciones">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">4. Referencia de funciones</h2>
+      <p class="mt-3 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+        Convención del proyecto: los métodos de BO/DAL propagan estado por parámetros
+        <code>ref string _error, ref int _numeroError</code>. La fachada <code>Facade</code> es el único punto de entrada
+        público hacia la capa UI.
+      </p>
+
+      <!-- 4.1 UI carteraClientes -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.1 Capa UI — <code class="font-mono text-slate-600">carteraClientes/vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Leer <code>Session["datosUsuario"]</code> como <code>List&lt;mae_usuariosistemaEntity&gt;</code>.</li>
+            <li>Si <code>null</code> → <code>Response.Redirect("~/Cuentas/login/vista.aspx")</code>.</li>
+            <li>Si <code>!IsPostBack</code>: bloque vacío (toda la inicialización ocurre en JavaScript/WebMethods).</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> garantiza sesión activa antes de renderizar.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">clientesAdmin_guardar(cat_clientesEntity cliente) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int clientesAdmin_guardar(Entity.cat_clientesEntity cliente)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>cliente</code> — entidad enviada como JSON desde JavaScript.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — id del cliente creado o modificado (0 en caso de error).</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code> → <code>usuario[0].id_usuario</code>.</li>
+            <li>Instancia <code>Facade</code>.</li>
+            <li><code>_F.cat_clientesAdmin_guardar(cliente, id_usuario, ref _error, ref _numError)</code>.</li>
+            <li>Retorna el id resultante.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> persiste el cliente en la BD; si <code>id_cliente==0</code> es alta, si <code>&gt;0</code> es edición.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">clientesAdmin_eliminar(int id_cliente) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Firma:</strong> <code>public static int clientesAdmin_eliminar(int id_cliente)</code></p>
+          <p class="mt-1 text-sm"><strong>Parámetros:</strong> <code>id_cliente</code> — identificador del cliente a eliminar.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — 1 si se eliminó, 0 si hubo error.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code> → <code>id_usuario</code>.</li>
+            <li><code>_F.cat_clientesAdmin_eliminar(id_cliente, id_usuario, ref _error, ref _numError)</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> borra o desactiva el cliente según la lógica del SP.</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">clientesAdmin_select(int id_cliente, int id_evento, int id_temporada) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>id_cliente</code> (0=todos), <code>id_evento</code> (0=todos), <code>id_temporada</code> (0=todas).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>cat_clientesEntityInterface { datos, error, numeroError }</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>_F.cat_clientesAdmin_select(id_cliente, id_evento, id_temporada, ...)</code>. Empaqueta lista de entidades y estado de error en la interfaz.</p>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> ninguno (solo lectura).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select(int id_promotor) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> <code>id_promotor</code> — identificador del promotor (filtra los eventos que puede ver).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>mae_eventosEntityInterface { datos, error, numeroError }</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>_F.mae_eventos_select(1, 0, "", 0, id_promotor, 0, ...)</code>.</p>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> ninguno (solo lectura).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">temporadas_select() <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>cat_temporadasEntityInterface { datos, error, numeroError }</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> <code>_F.cat_temporadas_select(1, ...)</code> (sistema=1).</p>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> ninguno (solo lectura).</p>
+        </article>
+
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">imprimir_pdf(int id_cliente, int id_temporada, int id_evento) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Parámetros:</strong> filtros de la consulta para el reporte.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> — 1 si se preparó el DataSet, 0 si está vacío.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Instancia <code>cat_clientesDAL</code> directamente.</li>
+            <li><code>DAL.cat_clientesAdmin_selectDAL(id_cliente, id_temporada, id_evento, ...)</code> → <code>DataSet</code>.</li>
+            <li>Si <code>Utilerias_DataSetValido(DS3)</code>: <code>DS3.WriteXml("c:\\XML\\CarteraClientes.xml", XmlWriteMode.WriteSchema)</code>. Guarda en sesión: <code>Session["Nombre_archivo"]</code>, <code>Session["DSImpresion"]</code>, <code>Session["Ruta"]</code>. Retorna 1.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> escribe un XML en disco y prepara la sesión para Crystal Reports.</p>
+        </article>
+      </div>
+
+      <!-- 4.2 UI carteraEmpresa -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.2 Capa UI — <code class="font-mono text-slate-600">carteraEmpresa/vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> void.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> cuerpo vacío; no verifica sesión en server-side. Toda la lógica de cartera de empresas está implementada en <code>js/vista.js</code>.</p>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> ninguno en server.</p>
+        </article>
+      </div>
+
+      <!-- 4.3 UI casteraporCobrar -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.3 Capa UI — <code class="font-mono text-slate-600">casteraporCobrar/vista.aspx.cs</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">Page_Load(object sender, EventArgs e)</h4>
+          <p class="mt-2 text-sm">Idéntico al de <code>carteraClientes</code>: verifica sesión y redirige si es null.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">clientesAdmin_select(int id_cliente, int id_evento, int id_temporada) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm">Firma e implementación idénticas al WebMethod homónimo de <code>carteraClientes</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold">mae_eventos_select(int id_promotor) <span class="text-xs text-slate-400">[WebMethod(EnableSession=true)]</span></h4>
+          <p class="mt-2 text-sm"><strong>Diferencia respecto a carteraClientes:</strong> llama a <code>Facade.Eventos_promotor_select(id_usuario)</code> en lugar de <code>mae_eventos_select(...)</code>. Filtra los eventos <strong>del promotor autenticado</strong> únicamente.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>Lee <code>Session["datosUsuario"]</code>; si <code>null</code>, retorna objeto vacío (sin excepción).</li>
+            <li><code>_F.Eventos_promotor_select(id_usuario, ref _error, ref _numError)</code>.</li>
+          </ol>
+          <p class="mt-2 text-sm"><strong>Efectos:</strong> ninguno (solo lectura).</p>
+        </article>
+      </div>
+
+      <!-- 4.4 BO cat_clientesBO -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.4 Capa BO — <code class="font-mono text-slate-600">cat_clientesBO</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método</th>
+              <th class="px-4 py-2 font-semibold">Firma</th>
+              <th class="px-4 py-2 font-semibold">Retorno</th>
+              <th class="px-4 py-2 font-semibold">Descripción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_clientes_selectBO</td><td class="px-4 py-2 font-mono">(ref string _error, ref int _numeroError)</td><td class="px-4 py-2">List&lt;cat_clientesEntity&gt;</td><td class="px-4 py-2">Listado completo de clientes.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientes_guardarBO</td><td class="px-4 py-2 font-mono">(cat_clientesEntity cliente, ref string, ref int)</td><td class="px-4 py-2">List&lt;cat_clientesEntity&gt;</td><td class="px-4 py-2">Alta básica de cliente (4 campos).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesAdmin_guardarBO</td><td class="px-4 py-2 font-mono">(cat_clientesEntity cliente, int id_usuario, ref string, ref int)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Alta/edición completa de cliente con todos los campos laborales.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesAdmin_selectBO</td><td class="px-4 py-2 font-mono">(int id_cliente, int id_evento, int id_temporada, ref string, ref int)</td><td class="px-4 py-2">List&lt;cat_clientesEntity&gt;</td><td class="px-4 py-2">Consulta de cartera; mapea 20 columnas del DataSet.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesAdmin_eliminarBO</td><td class="px-4 py-2 font-mono">(int id_cliente, int id_usuario, ref string, ref int)</td><td class="px-4 py-2">int</td><td class="px-4 py-2">Elimina cliente; delega al DAL directamente.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_clientes_selectBO</td><td class="px-4 py-2 font-mono">(ref string, ref int)</td><td class="px-4 py-2">List&lt;cat_clientesEntity&gt;</td><td class="px-4 py-2">Detalle de ventas; mapea 7 columnas por posición ordinal; si el resultado está vacío asigna <code>_numeroError=1</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700">
+        <strong>Patrón de <code>cat_clientesAdmin_selectBO</code>:</strong>
+        <ol class="mt-2 list-decimal list-inside space-y-1">
+          <li>Llama a <code>cat_clientesAdmin_selectDAL</code> → <code>DataSet</code>.</li>
+          <li>Valida con <code>Utilerias.Utilerias_DataSetValido(_ds)</code>.</li>
+          <li>Proyecta con LINQ: <code>_ds.Tables[0].AsEnumerable().Select(r =&gt; new cat_clientesEntity { id_cliente = r.Field&lt;int&gt;("id_cliente"), ... compras = r.Field&lt;Int64&gt;("compras"), boletos = r.Field&lt;decimal?&gt;("boletos"), ... })</code>.</li>
+          <li>Captura <code>Exception</code> → <code>_numeroError=3</code>.</li>
+        </ol>
+      </div>
+
+      <!-- 4.5 BO anticipos -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.5 Capa BO — <code class="font-mono text-slate-600">ctl_anticipos_eventoBO</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_anticipos_evento_guardarBO(List&lt;ctl_anticipos_eventoEntity&gt; anticipo, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — id del anticipo insertado/actualizado.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega directamente al DAL; retorna el id resultante.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_anticipos_evento_selectBO(int id_anticipos_evento, int id_eventos, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_anticipos_eventoEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>DAL → <code>DataSet</code>.</li>
+            <li><code>Utilerias.Utilerias_DataSetValido(_ds)</code>.</li>
+            <li>LINQ: mapea <code>id_anticipos_evento</code>, <code>id_evento</code>, <code>cantidad</code> (<code>float</code>), <code>des_comprobante</code>, <code>observacion</code>, <code>nom_evento</code>, <code>fec_registro</code> (como <code>DateTime</code>, formateado a <code>string</code>), <code>nom_equipo</code>.</li>
+          </ol>
+        </article>
+      </div>
+
+      <!-- 4.6 BO finiquitos -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.6 Capa BO — <code class="font-mono text-slate-600">ctl_finiquitos_eventoBO</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_finiquitos_evento_guardarBO(List&lt;ctl_finiquitos_eventoEntity&gt; finiquito, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code> — id del finiquito.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega al DAL.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">finiquito_evento_pagado_guardarBO(int id_usuario, int id_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>int</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong> delega al DAL el SP de marcado de pago.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_finiquitos_evento_selectBO(int id_finiquitos_evento, int id_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>Retorno:</strong> <code>List&lt;ctl_finiquitos_eventoEntity&gt;</code>.</p>
+          <p class="mt-1 text-sm"><strong>Algoritmo:</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li>DAL → <code>DataSet</code>.</li>
+            <li><code>Utilerias.Utilerias_DataSetValido</code>.</li>
+            <li>LINQ: mapea todos los campos incluyendo <code>fecha_evento</code> (<code>DateTime</code> → <code>string</code>) y <code>pagado</code>.</li>
+          </ol>
+        </article>
+      </div>
+
+      <!-- 4.7 Facade -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.7 Capa BO — <code class="font-mono text-slate-600">Facade</code> (métodos del módulo)</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">Método Facade</th>
+              <th class="px-4 py-2 font-semibold">Firma</th>
+              <th class="px-4 py-2 font-semibold">Delega a</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">cat_clientes_select</td><td class="px-4 py-2 font-mono">(ref string, ref int)</td><td class="px-4 py-2 font-mono">cat_clientesBO.cat_clientes_selectBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientes_guardar</td><td class="px-4 py-2 font-mono">(cat_clientesEntity, ref string, ref int)</td><td class="px-4 py-2 font-mono">cat_clientesBO.cat_clientes_guardarBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesAdmin_guardar</td><td class="px-4 py-2 font-mono">(cat_clientesEntity, int id_usuario, ref string, ref int)</td><td class="px-4 py-2 font-mono">cat_clientesBO.cat_clientesAdmin_guardarBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesAdmin_select</td><td class="px-4 py-2 font-mono">(int id_cliente, int id_evento, int id_temporada, ref string, ref int)</td><td class="px-4 py-2 font-mono">cat_clientesBO.cat_clientesAdmin_selectBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">cat_clientesAdmin_eliminar</td><td class="px-4 py-2 font-mono">(int id_cliente, int id_usuario, ref string, ref int)</td><td class="px-4 py-2 font-mono">cat_clientesBO.cat_clientesAdmin_eliminarBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_detalle_ventas_clientes_select</td><td class="px-4 py-2 font-mono">(ref string, ref int)</td><td class="px-4 py-2 font-mono">cat_clientesBO.ctl_detalle_ventas_clientes_selectBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_anticipos_evento_guardar</td><td class="px-4 py-2 font-mono">(List&lt;ctl_anticipos_eventoEntity&gt;, int id_usuario, string rutaImgPlantilla, ref string, ref int)</td><td class="px-4 py-2 font-mono">ctl_anticipos_eventoBO.ctl_anticipos_evento_guardarBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_anticipos_evento_select</td><td class="px-4 py-2 font-mono">(int id_anticipos_evento, int id_eventos, ref string, ref int)</td><td class="px-4 py-2 font-mono">ctl_anticipos_eventoBO.ctl_anticipos_evento_selectBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_finiquitos_evento_guardar</td><td class="px-4 py-2 font-mono">(List&lt;ctl_finiquitos_eventoEntity&gt;, int id_usuario, ref string, ref int)</td><td class="px-4 py-2 font-mono">ctl_finiquitos_eventoBO.ctl_finiquitos_evento_guardarBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">ctl_finiquitos_evento_select</td><td class="px-4 py-2 font-mono">(int id_finiquitos_evento, int id_evento, ref string, ref int)</td><td class="px-4 py-2 font-mono">ctl_finiquitos_eventoBO.ctl_finiquitos_evento_selectBO</td></tr>
+            <tr><td class="px-4 py-2 font-mono">finiquito_evento_pagado_guardar</td><td class="px-4 py-2 font-mono">(int id_usuario, int id_evento, ref string, ref int)</td><td class="px-4 py-2 font-mono">ctl_finiquitos_eventoBO.finiquito_evento_pagado_guardarBO</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4.8 DAL cat_clientesDAL -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.8 Capa DAL — <code class="font-mono text-slate-600">cat_clientesDAL</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_clientes_selectDAL(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_clientes_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataReader</code>; lee columnas por posición ordinal 0–4 (<code>id_cliente</code>, <code>nom_cliente</code>, <code>des_correo</code>, <code>des_celular</code>, <code>des_direccion</code>).</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_clientesEntity&gt;</code> o <code>null</code> en excepción.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_clientes_guardarDAL(cat_clientesEntity cliente, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_clientes_guardar(nom_cliente, des_correo, des_celular, des_direccion)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataReader</code>; retorna <code>id_cliente</code> de la primera fila.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>List&lt;cat_clientesEntity&gt;</code> (con el id) o <code>null</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_clientesAdmin_guardarDAL(cat_clientesEntity cliente, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_clientesAdmin_guardar(id_cliente, nom_cliente, des_correo, des_celular, des_direccion, apellidos_cliente, des_cp, des_estado, des_ciudad, des_rfc, des_area, des_subarea, num_empleado, id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataReader</code>; retorna <code>int</code> (id asignado por el SP).</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_clientesAdmin_selectDAL(int id_cliente, int id_evento, int id_temporada, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón B:</strong> <code>MySqlDataAdapter.Fill(ds)</code> → <code>DataSet</code>; el BO convierte vía LINQ.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>DataSet</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">cat_clientesAdmin_eliminarDAL(int id_cliente, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL cat_clientesAdmin_eliminar(id_cliente, id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>ExecuteNonQuery</code>; retorna 1 si éxito, 0 si excepción.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_detalle_ventas_clientes_selectDAL(ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_detalle_ventas_clientes_select()</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón B:</strong> <code>MySqlDataAdapter.Fill(ds)</code> → <code>DataSet</code> (sin parámetros; retorna todos los detalles).</p>
+        </article>
+      </div>
+
+      <!-- 4.9 DAL anticipos -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.9 Capa DAL — <code class="font-mono text-slate-600">ctl_anticipos_eventoDAL</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_anticipos_evento_guardarDAL(List&lt;ctl_anticipos_eventoEntity&gt; anticipo, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_anticipos_evento_guardar(id_anticipos_evento, id_evento, cantidad, des_comprobante, observacion, id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataReader</code>; si hay filas lee <code>reader.GetInt32(0)</code> como id del anticipo.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>int</code> (id).</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_anticipos_evento_selectDAL(int id_anticipos_evento, int id_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_anticipos_evento_select(id_anticipos_evento, id_evento)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón B:</strong> <code>MySqlDataAdapter.Fill(ds)</code> → <code>DataSet</code>.</p>
+        </article>
+      </div>
+
+      <!-- 4.10 DAL finiquitos -->
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">4.10 Capa DAL — <code class="font-mono text-slate-600">ctl_finiquitos_eventoDAL</code></h3>
+      <div class="mt-3 space-y-4">
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_finiquitos_evento_guardarDAL(List&lt;ctl_finiquitos_eventoEntity&gt; finiquito, int id_usuario, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_finiquitos_evento_guardar(id_finiquitos_evento, id_evento, bol_vendidos_impresos, bol_duro, bol_cortesia, id_usuario, cant_bol_vendidos_impresos, cant_bol_duro, cant_bol_cortesia)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataReader</code>; retorna <code>int</code> (id del finiquito).</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">finiquito_evento_pagado_guardarDAL(int id_usuario, int id_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_finiquitos_evento_pagado(id_evento, id_usuario)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataReader</code>; retorna <code>int</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">ctl_finiquitos_evento_selectDAL(int id_finiquitos_evento, int id_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL:</strong> <code>CALL ctl_finiquitos_evento_select(id_finiquitos_evento, id_evento)</code></p>
+          <p class="mt-1 text-sm"><strong>Patrón B:</strong> <code>MySqlDataAdapter.Fill(ds)</code> → <code>DataSet</code>.</p>
+        </article>
+        <article class="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
+          <h4 class="font-mono text-sky-700 font-semibold text-sm">rpt_finiquitoDAL(int id_evento, ref string _error, ref int _numeroError)</h4>
+          <p class="mt-2 text-sm"><strong>SQL (2 llamadas):</strong></p>
+          <ol class="mt-1 text-sm list-decimal list-inside space-y-1 text-slate-700">
+            <li><code>CALL rpt_general_vendido_v2(id_evento)</code> → <code>DataSet ds</code>.</li>
+            <li><code>CALL rpt_finiquito_v2(id_evento)</code> → <code>DataSet ds2</code>.</li>
+          </ol>
+          <p class="mt-1 text-sm"><strong>Patrón:</strong> <code>MySqlDataAdapter</code> con dos comandos sobre la misma conexión; copia la tabla de <code>ds2</code> como <code>"Descuento"</code> y la agrega a <code>ds</code>.</p>
+          <p class="mt-1 text-sm"><strong>Retorno:</strong> <code>DataSet</code> consolidado con dos tablas (resumen de ventas + detalle de descuentos).</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5 Contrato -->
+    <section id="contrato">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">5. Contrato de datos / Stored Procedures</h2>
+
+      <h3 class="mt-5 text-lg font-semibold text-slate-800">5.1 Entidad <code class="font-mono text-slate-600">cat_clientesEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">id_cliente</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Identificador del cliente.</td></tr>
+            <tr><td class="px-4 py-2">nom_cliente</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre(s) del cliente.</td></tr>
+            <tr><td class="px-4 py-2">apellidos_cliente</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Apellido(s) del cliente.</td></tr>
+            <tr><td class="px-4 py-2">des_correo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Correo electrónico.</td></tr>
+            <tr><td class="px-4 py-2">des_celular</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Teléfono celular.</td></tr>
+            <tr><td class="px-4 py-2">des_direccion</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Dirección física.</td></tr>
+            <tr><td class="px-4 py-2">des_cp</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Código postal.</td></tr>
+            <tr><td class="px-4 py-2">des_estado</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Estado / entidad federativa.</td></tr>
+            <tr><td class="px-4 py-2">des_ciudad</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Ciudad.</td></tr>
+            <tr><td class="px-4 py-2">des_rfc</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">RFC del cliente.</td></tr>
+            <tr><td class="px-4 py-2">des_area</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Área laboral.</td></tr>
+            <tr><td class="px-4 py-2">des_subarea</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Subárea laboral.</td></tr>
+            <tr><td class="px-4 py-2">num_empleado</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Número de empleado.</td></tr>
+            <tr><td class="px-4 py-2">opc_activo</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1=activo, 0=inactivo.</td></tr>
+            <tr><td class="px-4 py-2">id_usuario_registro</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Usuario que registró el cliente.</td></tr>
+            <tr><td class="px-4 py-2">compras</td><td class="px-4 py-2">Int64</td><td class="px-4 py-2 font-sans">Número total de transacciones.</td></tr>
+            <tr><td class="px-4 py-2">boletos</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2 font-sans">Cantidad de boletos adquiridos.</td></tr>
+            <tr><td class="px-4 py-2">contado</td><td class="px-4 py-2">Int64</td><td class="px-4 py-2 font-sans">Monto pagado de contado.</td></tr>
+            <tr><td class="px-4 py-2">credito</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Monto de crédito otorgado.</td></tr>
+            <tr><td class="px-4 py-2">otro</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2 font-sans">Otros montos (descuentos, bonificaciones).</td></tr>
+            <tr><td class="px-4 py-2">total</td><td class="px-4 py-2">decimal?</td><td class="px-4 py-2 font-sans">Total acumulado de compras.</td></tr>
+            <tr><td class="px-4 py-2">folio</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Folio de venta (usado en detalle de ventas).</td></tr>
+            <tr><td class="px-4 py-2">referencia</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Referencia de pago.</td></tr>
+            <tr><td class="px-4 py-2">nombre_vendedor</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del vendedor que atendió.</td></tr>
+            <tr><td class="px-4 py-2">claveEnpresa</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Clave de empresa vinculada.</td></tr>
+            <tr><td class="px-4 py-2">vendedor</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Identificador del vendedor.</td></tr>
+            <tr><td class="px-4 py-2">Entidad</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Entidad organizacional.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.2 Entidad <code class="font-mono text-slate-600">ctl_anticipos_eventoEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">id_anticipos_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Identificador del anticipo.</td></tr>
+            <tr><td class="px-4 py-2">id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">FK al evento.</td></tr>
+            <tr><td class="px-4 py-2">cantidad</td><td class="px-4 py-2">float</td><td class="px-4 py-2 font-sans">Monto del anticipo.</td></tr>
+            <tr><td class="px-4 py-2">des_comprobante</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Referencia o número de comprobante.</td></tr>
+            <tr><td class="px-4 py-2">observacion</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Notas adicionales.</td></tr>
+            <tr><td class="px-4 py-2">id_usuario</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Usuario que registró el anticipo.</td></tr>
+            <tr><td class="px-4 py-2">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del evento (calculado por el SP).</td></tr>
+            <tr><td class="px-4 py-2">fecha_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Fecha del evento (del SP, formateada en BO).</td></tr>
+            <tr><td class="px-4 py-2">nom_equipo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del equipo o artista.</td></tr>
+            <tr><td class="px-4 py-2">fecha_registro</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Fecha de registro del anticipo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.3 Entidad <code class="font-mono text-slate-600">ctl_finiquitos_eventoEntity</code></h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Campo</th><th class="px-4 py-2 font-semibold">Tipo C#</th><th class="px-4 py-2 font-semibold">Descripción</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-mono text-xs text-slate-700">
+            <tr><td class="px-4 py-2">id_finiquitos_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Identificador del finiquito.</td></tr>
+            <tr><td class="px-4 py-2">id_evento</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">FK al evento.</td></tr>
+            <tr><td class="px-4 py-2">bol_vendidos_impresos</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Precio unitario de boletos vendidos impresos.</td></tr>
+            <tr><td class="px-4 py-2">bol_duro</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Precio unitario de boleto duro (físico).</td></tr>
+            <tr><td class="px-4 py-2">bol_cortesia</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Precio unitario de boleto de cortesía.</td></tr>
+            <tr><td class="px-4 py-2">cant_bol_vendidos_impresos</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Cantidad de boletos vendidos impresos.</td></tr>
+            <tr><td class="px-4 py-2">cant_bol_duro</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Cantidad de boletos duros.</td></tr>
+            <tr><td class="px-4 py-2">cant_bol_cortesia</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Cantidad de boletos de cortesía.</td></tr>
+            <tr><td class="px-4 py-2">id_usuario</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">Usuario que registró el finiquito.</td></tr>
+            <tr><td class="px-4 py-2">nom_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del evento.</td></tr>
+            <tr><td class="px-4 py-2">fecha_evento</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Fecha del evento (formateada en BO).</td></tr>
+            <tr><td class="px-4 py-2">nom_equipo</td><td class="px-4 py-2">string</td><td class="px-4 py-2 font-sans">Nombre del equipo o artista.</td></tr>
+            <tr><td class="px-4 py-2">pagado</td><td class="px-4 py-2">int</td><td class="px-4 py-2 font-sans">1=finiquito liquidado, 0=pendiente.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="mt-6 text-lg font-semibold text-slate-800">5.4 Stored Procedures</h3>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr>
+              <th class="px-4 py-2 font-semibold">SP</th>
+              <th class="px-4 py-2 font-semibold">Parámetros de entrada</th>
+              <th class="px-4 py-2 font-semibold">Resultado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-xs">
+            <tr><td class="px-4 py-2 font-mono">CALL cat_clientes_select()</td><td class="px-4 py-2">—</td><td class="px-4 py-2">Lista completa de clientes (5 campos básicos).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_clientes_guardar(nom_cliente, des_correo, des_celular, des_direccion)</td><td class="px-4 py-2">4 strings</td><td class="px-4 py-2"><code>id_cliente</code> asignado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_clientesAdmin_guardar(...)</td><td class="px-4 py-2">14 parámetros</td><td class="px-4 py-2"><code>id_cliente</code> (0=alta, &gt;0=edición).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_clientesAdmin_select(id_cliente, id_evento, id_temporada)</td><td class="px-4 py-2">3 ints</td><td class="px-4 py-2">Cartera de clientes con métricas de compra agrupadas por filtro.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL cat_clientesAdmin_eliminar(id_cliente, id_usuario)</td><td class="px-4 py-2">2 ints</td><td class="px-4 py-2">Sin retorno de fila (ExecuteNonQuery).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_detalle_ventas_clientes_select()</td><td class="px-4 py-2">—</td><td class="px-4 py-2">7 columnas por posición: folio, nom_cliente, des_direccion, des_ciudad, des_celular, des_correo, referencia.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_anticipos_evento_guardar(...)</td><td class="px-4 py-2">6 parámetros</td><td class="px-4 py-2"><code>id_anticipos_evento</code> asignado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_anticipos_evento_select(id_anticipos_evento, id_evento)</td><td class="px-4 py-2">2 ints</td><td class="px-4 py-2">Lista de anticipos con datos del evento.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_finiquitos_evento_guardar(...)</td><td class="px-4 py-2">9 parámetros</td><td class="px-4 py-2"><code>id_finiquitos_evento</code> asignado.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_finiquitos_evento_select(id_finiquitos_evento, id_evento)</td><td class="px-4 py-2">2 ints</td><td class="px-4 py-2">Lista de finiquitos con conteos de boletos y estado de pago.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL ctl_finiquitos_evento_pagado(id_evento, id_usuario)</td><td class="px-4 py-2">2 ints</td><td class="px-4 py-2">Marca el finiquito como liquidado; retorna confirmación.</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_general_vendido_v2(id_evento)</td><td class="px-4 py-2">1 int</td><td class="px-4 py-2">Resumen general de ventas del evento (tabla 0 del DataSet de reporte).</td></tr>
+            <tr><td class="px-4 py-2 font-mono">CALL rpt_finiquito_v2(id_evento)</td><td class="px-4 py-2">1 int</td><td class="px-4 py-2">Detalle de descuentos del evento (se agrega como tabla "Descuento" al DataSet de reporte).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Casos borde -->
+    <section id="casos">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">6. Casos borde (funcionales)</h2>
+      <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-left">
+            <tr><th class="px-4 py-2 font-semibold">Caso</th><th class="px-4 py-2 font-semibold">Comportamiento</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="px-4 py-2"><code>id_cliente=0</code> en <code>clientesAdmin_select</code></td><td class="px-4 py-2">El SP retorna todos los clientes del evento/temporada indicados.</td></tr>
+            <tr><td class="px-4 py-2"><code>id_evento=0</code> y <code>id_temporada=0</code></td><td class="px-4 py-2">El SP retorna la cartera completa sin filtro por evento ni temporada.</td></tr>
+            <tr><td class="px-4 py-2"><code>clientesAdmin_select</code> sin filas</td><td class="px-4 py-2"><code>Utilerias_DataSetValido</code> retorna false; el WebMethod devuelve lista vacía sin error.</td></tr>
+            <tr><td class="px-4 py-2">Alta de cliente con <code>id_cliente=0</code> en <code>cat_clientesAdmin_guardar</code></td><td class="px-4 py-2">El SP interpreta 0 como nueva inserción y genera el id.</td></tr>
+            <tr><td class="px-4 py-2"><code>imprimir_pdf</code> con DataSet vacío</td><td class="px-4 py-2"><code>Utilerias_DataSetValido</code> retorna false; el método retorna 0 sin escribir en disco ni en sesión.</td></tr>
+            <tr><td class="px-4 py-2"><code>mae_eventos_select</code> en <code>casteraporCobrar</code> con sesión null</td><td class="px-4 py-2">El WebMethod detecta <code>usuario==null</code> y retorna <code>mae_eventosEntityInterface</code> vacío en lugar de lanzar excepción.</td></tr>
+            <tr><td class="px-4 py-2"><code>ctl_detalle_ventas_clientes_selectBO</code> sin resultados</td><td class="px-4 py-2">Asigna <code>_error="No hay información disponible"</code> y <code>_numeroError=1</code>; retorna lista vacía (no null).</td></tr>
+            <tr><td class="px-4 py-2">Anticipo con <code>id_anticipos_evento=0</code></td><td class="px-4 py-2">El SP lo trata como nueva inserción.</td></tr>
+            <tr><td class="px-4 py-2">Finiquito con <code>pagado=1</code></td><td class="px-4 py-2">Indica que ya fue liquidado; el SP <code>ctl_finiquitos_evento_pagado</code> puede actualizar o marcar el registro existente.</td></tr>
+            <tr><td class="px-4 py-2"><code>rpt_finiquitoDAL</code> — segunda llamada al SP</td><td class="px-4 py-2">Usa la misma conexión MySQL sin cerrarla entre los dos <code>Fill</code>; si la primera llamada falla, la conexión queda abierta hasta que el destructor la libera.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 Extensión -->
+    <section id="extension">
+      <h2 class="text-2xl font-bold text-slate-900 border-l-4 border-sky-500 pl-3">7. Puntos de extensión</h2>
+      <ol class="mt-4 space-y-2 list-decimal list-inside text-slate-700">
+        <li><strong>Filtros adicionales en cartera de clientes:</strong> el SP <code class="bg-slate-200 px-1 rounded">cat_clientesAdmin_select</code> acepta los tres parámetros de filtro; agregar nuevos criterios (por vendedor, por fecha de compra) requiere modificar el SP y añadir parámetros al WebMethod y al DAL.</li>
+        <li><strong>Cartera de empresas (server-side):</strong> <code class="bg-slate-200 px-1 rounded">carteraEmpresa/vista.aspx.cs</code> tiene un <code>Page_Load</code> mínimo; al requerir operaciones CRUD en server, se puede extender con los mismos WebMethods que tiene <code>carteraClientes</code>.</li>
+        <li><strong>Integración de reporte PDF:</strong> la ruta Crystal Reports <code class="bg-slate-200 px-1 rounded">~/Principal/Reportes/ListadoCarteraClientes.rpt</code> consume el DataSet almacenado en sesión; puede adaptarse a otros formatos de reporte cambiando el valor de <code>Session["Ruta"]</code>.</li>
+        <li><strong>Reporte de finiquito con múltiples tablas:</strong> <code class="bg-slate-200 px-1 rounded">rpt_finiquitoDAL</code> produce un <code>DataSet</code> de dos tablas; puede incorporarse una tercera tabla agregando una nueva llamada al SP sobre la misma conexión antes del <code>Close()</code>.</li>
+        <li><strong>Gestión de anticipos múltiples:</strong> el DAL lee solo <code class="bg-slate-200 px-1 rounded">anticipo[0]</code> de la lista; si el flujo de negocio requiere registrar varios anticipos en un solo llamado, el método DAL debe iterarse sobre la lista o el SP adaptarse para recibir un parámetro de tabla.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 text-sm">
+    <div class="max-w-5xl mx-auto px-6 py-6">
+      Manual técnico · Módulo Cartera de Clientes y Cuentas por Cobrar — admin_ticketstar · 2026-06-09
+    </div>
+  </footer>
+
+</body>
+</html>
